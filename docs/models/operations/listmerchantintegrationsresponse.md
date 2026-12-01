@@ -12,7 +12,7 @@ let value: ListMerchantIntegrationsResponse = {
     {
       id: "<id>",
       merchantId: "<id>",
-      provider: "accountsiq",
+      provider: "xero",
       capabilities: {
         resolvesItemCodes: true,
         sendsItemCodes: false,

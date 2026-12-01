@@ -4,7 +4,8 @@
 
 import * as z from "zod/v3";
 import { safeParse } from "../lib/schemas.js";
-import { ClosedEnum } from "../types/enums.js";
+import * as openEnums from "../types/enums.js";
+import { ClosedEnum, OpenEnum } from "../types/enums.js";
 import { Result as SafeParseResult } from "../types/fp.js";
 import { SDKValidationError } from "./errors/sdkvalidationerror.js";
 import {
@@ -52,6 +53,23 @@ export const InvoiceLineItemLineItemType = {
 export type InvoiceLineItemLineItemType = ClosedEnum<
   typeof InvoiceLineItemLineItemType
 >;
+
+/**
+ * The kind of the stored line. New values may be added, so treat an unrecognised one as a line of an unknown kind rather than failing. A `credit_draw` line records the credits a credit price drew from the customer's credit pool and bills no money; a `credit_overage` line bills the credits no pool grant could cover.
+ */
+export const InvoiceLineItemType = {
+  Fee: "fee",
+  Metered: "metered",
+  CreditDraw: "credit_draw",
+  CreditOverage: "credit_overage",
+  Manual: "manual",
+  Discount: "discount",
+  Adjustment: "adjustment",
+} as const;
+/**
+ * The kind of the stored line. New values may be added, so treat an unrecognised one as a line of an unknown kind rather than failing. A `credit_draw` line records the credits a credit price drew from the customer's credit pool and bills no money; a `credit_overage` line bills the credits no pool grant could cover.
+ */
+export type InvoiceLineItemType = OpenEnum<typeof InvoiceLineItemType>;
 
 export type InvoiceLineItem = {
   /**
@@ -111,7 +129,7 @@ export type InvoiceLineItem = {
    */
   metricName: string;
   /**
-   * Measurement unit label. Sample values: 'calls' for API calls, 'GB' for storage, 'hours' for compute time, 'tokens' for LLM tokens, 'charge' for fees
+   * What quantity counts. Sample values: 'calls' for API calls, 'GB' for storage, 'hours' for compute time, 'tokens' for LLM tokens, 'charge' for fees. On a `credit_overage` line, the short name of the price's pricing unit, such as 'credits': its quantity is credits and its unitPrice is money per credit. On a `credit_draw` line, the metric's unit: its quantity is usage.
    */
   metricUnit: string;
   /**
@@ -135,9 +153,17 @@ export type InvoiceLineItem = {
    */
   totalTax: string;
   /**
-   * Unit price in decimal dollars
+   * Unit price in decimal dollars. `null` on a `credit_draw` line, which draws credits and bills at no rate.
    */
-  unitPrice: string;
+  unitPrice: string | null;
+  /**
+   * The kind of the stored line. New values may be added, so treat an unrecognised one as a line of an unknown kind rather than failing. A `credit_draw` line records the credits a credit price drew from the customer's credit pool and bills no money; a `credit_overage` line bills the credits no pool grant could cover.
+   */
+  type?: InvoiceLineItemType | undefined;
+  /**
+   * Credits a `credit_draw` line draws from the customer's credit pool for its period, as a decimal string. `null` on every other line type.
+   */
+  credits: string | null;
   /**
    * How the line's amount before tax was calculated: a trace of one evaluation, saved when the invoice was calculated and fixed once it is issued. Returned only with `expand=lineProvenance`. Every field but `status` is present when `status` is `recorded`. Every number is a plain decimal string.
    */
@@ -157,6 +183,13 @@ export const InvoiceLineItemPaymentTerm$inboundSchema: z.ZodNativeEnum<
 export const InvoiceLineItemLineItemType$inboundSchema: z.ZodNativeEnum<
   typeof InvoiceLineItemLineItemType
 > = z.nativeEnum(InvoiceLineItemLineItemType);
+
+/** @internal */
+export const InvoiceLineItemType$inboundSchema: z.ZodType<
+  InvoiceLineItemType,
+  z.ZodTypeDef,
+  unknown
+> = openEnums.inboundSchema(InvoiceLineItemType);
 
 /** @internal */
 export const InvoiceLineItem$inboundSchema: z.ZodType<
@@ -186,7 +219,9 @@ export const InvoiceLineItem$inboundSchema: z.ZodType<
   totalAmount: z.string(),
   totalPrice: z.string(),
   totalTax: z.string(),
-  unitPrice: z.string(),
+  unitPrice: z.nullable(z.string()),
+  type: InvoiceLineItemType$inboundSchema.optional(),
+  credits: z.nullable(z.string()),
   provenance: LineProvenance$inboundSchema.optional(),
 });
 

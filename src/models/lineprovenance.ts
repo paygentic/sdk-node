@@ -64,9 +64,9 @@ export type LineProvenance = {
    */
   calculatedAt?: Date | undefined;
   /**
-   * The subscription the line belongs to.
+   * The subscription the line belongs to. Null on a line of an invoice that belongs to a customer.
    */
-  subscriptionId?: string | undefined;
+  subscriptionId?: string | null | undefined;
   /**
    * The values the evaluation started from.
    */
@@ -103,7 +103,7 @@ export const LineProvenance$inboundSchema: z.ZodType<
   calculatedAt: z.string().datetime({ offset: true }).transform(v =>
     new Date(v)
   ).optional(),
-  subscriptionId: z.string().optional(),
+  subscriptionId: z.nullable(z.string()).optional(),
   inputs: LineCalculationInputs$inboundSchema.optional(),
   sources: z.record(LineCalculationSource$inboundSchema).optional(),
   steps: z.array(LineCalculationStep$inboundSchema).optional(),

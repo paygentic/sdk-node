@@ -13,11 +13,11 @@ import { SDKValidationError } from "./errors/sdkvalidationerror.js";
  */
 export type OutstandingBlock = {
   /**
-   * Number of unpaid invoices with an amount due above zero. A credit invoice, or one whose amount due rounds to zero, is not counted.
+   * Number of unpaid invoices whose printed amount due is above zero, whatever the accounting system shows paid. A credit invoice, or one whose amount due rounds to zero, is not counted.
    */
   count: number;
   /**
-   * Total amount due in major units of the currency, in its decimal places (for example "123.00"). Negative when credits exceed what is owed.
+   * Total amount due in major units of the currency, in its decimal places (for example "123.00"), less what the connected accounting system shows paid. Negative when credits exceed what is owed.
    */
   amount: string;
   /**
@@ -29,7 +29,7 @@ export type OutstandingBlock = {
    */
   paymentFailed: AccountFigure;
   /**
-   * Unpaid invoices past their due date: status `ISSUED` or `PAYMENT_FAILED`, no automatic retry still scheduled, and a due date before the start of today, UTC. Today is the subscription's test clock when test clocks are enabled. Overlaps `awaitingPayment` and `paymentFailed` and is a subset of neither, so do not add it to them or subtract it from them. A credit invoice is never overdue, so the amount can exceed the total `amount`.
+   * Unpaid invoices past their due date: status `ISSUED` or `PAYMENT_FAILED`, no automatic retry still scheduled, and a due date before the start of today, UTC. Today is the invoice's test clock when test clocks are enabled: its subscription's, or its customer's for an invoice with no subscription. Overlaps `awaitingPayment` and `paymentFailed` and is a subset of neither, so do not add it to them or subtract it from them. A credit invoice is never overdue, so the amount can exceed the total `amount`.
    */
   overdue: AccountFigure;
 };

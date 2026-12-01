@@ -3,9 +3,6 @@
  */
 
 import * as z from "zod/v3";
-import { safeParse } from "../lib/schemas.js";
-import { Result as SafeParseResult } from "../types/fp.js";
-import { SDKValidationError } from "./errors/sdkvalidationerror.js";
 
 /**
  * A rate or quantity override for a price the plan version carries. Supply at least one of unitPrice or baseQuantity; a request supplying neither is rejected with a 400 naming the entry.
@@ -25,16 +22,6 @@ export type SubscriptionCreateOverridePriceOp = {
   baseQuantity?: string | undefined;
 };
 
-/** @internal */
-export const SubscriptionCreateOverridePriceOp$inboundSchema: z.ZodType<
-  SubscriptionCreateOverridePriceOp,
-  z.ZodTypeDef,
-  unknown
-> = z.object({
-  overridesPriceId: z.string(),
-  unitPrice: z.string().optional(),
-  baseQuantity: z.string().optional(),
-});
 /** @internal */
 export type SubscriptionCreateOverridePriceOp$Outbound = {
   overridesPriceId: string;
@@ -60,14 +47,5 @@ export function subscriptionCreateOverridePriceOpToJSON(
     SubscriptionCreateOverridePriceOp$outboundSchema.parse(
       subscriptionCreateOverridePriceOp,
     ),
-  );
-}
-export function subscriptionCreateOverridePriceOpFromJSON(
-  jsonString: string,
-): SafeParseResult<SubscriptionCreateOverridePriceOp, SDKValidationError> {
-  return safeParse(
-    jsonString,
-    (x) => SubscriptionCreateOverridePriceOp$inboundSchema.parse(JSON.parse(x)),
-    `Failed to parse 'SubscriptionCreateOverridePriceOp' from JSON`,
   );
 }

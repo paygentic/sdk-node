@@ -6,11 +6,19 @@ import * as z from "zod/v3";
 
 export type CreateManualLineItemRequest = {
   /**
-   * The subscription ID. Exactly one of subscriptionId or invoiceId must be provided.
+   * The subscription ID. Exactly one of subscriptionId, contractLineId, customerId or invoiceId must be provided.
    */
   subscriptionId?: string | undefined;
   /**
-   * The invoice ID to attach this item directly to. Exactly one of subscriptionId or invoiceId must be provided. The invoice must be in ACTIVE or CLOSING state.
+   * A line of one of your contracts, for a correction or a back-bill on that line. The contract and its version in force are read from it, and the line is in the contract's currency. Exactly one of subscriptionId, contractLineId, customerId or invoiceId must be provided.
+   */
+  contractLineId?: string | undefined;
+  /**
+   * A customer of your merchant, for a line that belongs to the customer only, with no subscription. Exactly one of subscriptionId, contractLineId, customerId or invoiceId must be provided.
+   */
+  customerId?: string | undefined;
+  /**
+   * The invoice ID to attach this item directly to. Exactly one of subscriptionId, contractLineId, customerId or invoiceId must be provided. The invoice must be ACTIVE or CLOSING; any other status is refused with 409.
    */
   invoiceId?: string | undefined;
   /**
@@ -22,7 +30,7 @@ export type CreateManualLineItemRequest = {
    */
   description?: string | null | undefined;
   /**
-   * ISO 4217 currency code (e.g., USD). Must match the subscription or invoice currency.
+   * ISO 4217 currency code (e.g., USD). Must match the subscription, contract or invoice currency. A line with customerId is invoiced in this currency.
    */
   currency: string;
   /**
@@ -58,6 +66,8 @@ export type CreateManualLineItemRequest = {
 /** @internal */
 export type CreateManualLineItemRequest$Outbound = {
   subscriptionId?: string | undefined;
+  contractLineId?: string | undefined;
+  customerId?: string | undefined;
   invoiceId?: string | undefined;
   displayName: string;
   description?: string | null | undefined;
@@ -78,6 +88,8 @@ export const CreateManualLineItemRequest$outboundSchema: z.ZodType<
   CreateManualLineItemRequest
 > = z.object({
   subscriptionId: z.string().optional(),
+  contractLineId: z.string().optional(),
+  customerId: z.string().optional(),
   invoiceId: z.string().optional(),
   displayName: z.string(),
   description: z.nullable(z.string()).optional(),

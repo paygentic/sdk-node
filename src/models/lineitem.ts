@@ -4,7 +4,8 @@
 
 import * as z from "zod/v3";
 import { safeParse } from "../lib/schemas.js";
-import { ClosedEnum } from "../types/enums.js";
+import * as openEnums from "../types/enums.js";
+import { ClosedEnum, OpenEnum } from "../types/enums.js";
 import { Result as SafeParseResult } from "../types/fp.js";
 import { SDKValidationError } from "./errors/sdkvalidationerror.js";
 import {
@@ -13,19 +14,52 @@ import {
 } from "./lineprovenance.js";
 
 /**
- * The type of line item. 'discount' and 'adjustment' line items have negative subtotal/total amounts: 'discount' is a grant discount, 'adjustment' is a discount agreed on the subscription.
+ * `subscription` for a line of a subscription, `contract` for a line generated from a contract, `manual` for a manual line on a contract line or on a customer alone. More values may be added.
+ */
+export const LineItemSourceType = {
+  Subscription: "subscription",
+  Contract: "contract",
+  Manual: "manual",
+} as const;
+/**
+ * `subscription` for a line of a subscription, `contract` for a line generated from a contract, `manual` for a manual line on a contract line or on a customer alone. More values may be added.
+ */
+export type LineItemSourceType = OpenEnum<typeof LineItemSourceType>;
+
+/**
+ * Where this line item came from: its subscription, a version of its contract, or a manual line. A manual line added to a subscription has the subscription as its source.
+ */
+export type LineItemSource = {
+  /**
+   * `subscription` for a line of a subscription, `contract` for a line generated from a contract, `manual` for a manual line on a contract line or on a customer alone. More values may be added.
+   */
+  type: LineItemSourceType;
+  /**
+   * The subscription or contract ID. On a `manual` line, the contract ID when the line was added to a contract line, else absent.
+   */
+  id?: string | undefined;
+  /**
+   * The contract version the line was generated from. Present only when `type` is `contract`.
+   */
+  version?: number | undefined;
+};
+
+/**
+ * The type of line item. New values may be added, so treat an unrecognised one as a line of an unknown kind rather than failing. 'credit_draw' records the credits a credit price drew from the customer's credit pool and bills no money. 'credit_overage' bills the credits of its credit_draw line that no pool grant could cover. 'discount' and 'adjustment' line items have negative subtotal/total amounts: 'discount' is a grant discount, 'adjustment' is a discount agreed on the subscription.
  */
 export const LineItemType = {
   Fee: "fee",
   Metered: "metered",
+  CreditDraw: "credit_draw",
+  CreditOverage: "credit_overage",
   Manual: "manual",
   Discount: "discount",
   Adjustment: "adjustment",
 } as const;
 /**
- * The type of line item. 'discount' and 'adjustment' line items have negative subtotal/total amounts: 'discount' is a grant discount, 'adjustment' is a discount agreed on the subscription.
+ * The type of line item. New values may be added, so treat an unrecognised one as a line of an unknown kind rather than failing. 'credit_draw' records the credits a credit price drew from the customer's credit pool and bills no money. 'credit_overage' bills the credits of its credit_draw line that no pool grant could cover. 'discount' and 'adjustment' line items have negative subtotal/total amounts: 'discount' is a grant discount, 'adjustment' is a discount agreed on the subscription.
  */
-export type LineItemType = ClosedEnum<typeof LineItemType>;
+export type LineItemType = OpenEnum<typeof LineItemType>;
 
 /**
  * Whether this item is pending or already on an invoice
@@ -57,9 +91,13 @@ export type LineItem = {
    */
   id: string;
   /**
-   * The subscription this line item belongs to
+   * The subscription this line item belongs to. Absent on a line with no subscription.
    */
-  subscriptionId: string;
+  subscriptionId?: string | undefined;
+  /**
+   * Where this line item came from: its subscription, a version of its contract, or a manual line. A manual line added to a subscription has the subscription as its source.
+   */
+  source: LineItemSource;
   /**
    * The customer ID that owns this line item
    */
@@ -77,7 +115,7 @@ export type LineItem = {
    */
   invoiceId?: string | null | undefined;
   /**
-   * The type of line item. 'discount' and 'adjustment' line items have negative subtotal/total amounts: 'discount' is a grant discount, 'adjustment' is a discount agreed on the subscription.
+   * The type of line item. New values may be added, so treat an unrecognised one as a line of an unknown kind rather than failing. 'credit_draw' records the credits a credit price drew from the customer's credit pool and bills no money. 'credit_overage' bills the credits of its credit_draw line that no pool grant could cover. 'discount' and 'adjustment' line items have negative subtotal/total amounts: 'discount' is a grant discount, 'adjustment' is a discount agreed on the subscription.
    */
   type: LineItemType;
   /**
@@ -117,13 +155,17 @@ export type LineItem = {
    */
   quantity?: string | null | undefined;
   /**
-   * Price per unit in invoice currency
+   * Price per unit in invoice currency. Null on a `credit_draw` line, which draws credits and bills at no rate. A `credit_overage` line reports 0 until its invoice closes, then the rate that bills the overage
    */
-  unitPrice: string;
+  unitPrice: string | null;
   /**
    * Raw metered usage. Null for fee/manual lines
    */
   meteredQuantity?: string | null | undefined;
+  /**
+   * Credits a `credit_draw` line draws from the customer's credit pool for its period, as a decimal string. `null` on every other line type.
+   */
+  credits?: string | null | undefined;
   /**
    * The subscription adjustments of type `usageDiscount` that reduced this line's billable `quantity`. Empty for every other line. Where this is non-empty, `quantity` is below `meteredQuantity` because an operator waived units, rather than because a grant covered them.
    */
@@ -167,8 +209,39 @@ export type LineItem = {
 };
 
 /** @internal */
-export const LineItemType$inboundSchema: z.ZodNativeEnum<typeof LineItemType> =
-  z.nativeEnum(LineItemType);
+export const LineItemSourceType$inboundSchema: z.ZodType<
+  LineItemSourceType,
+  z.ZodTypeDef,
+  unknown
+> = openEnums.inboundSchema(LineItemSourceType);
+
+/** @internal */
+export const LineItemSource$inboundSchema: z.ZodType<
+  LineItemSource,
+  z.ZodTypeDef,
+  unknown
+> = z.object({
+  type: LineItemSourceType$inboundSchema,
+  id: z.string().optional(),
+  version: z.number().int().optional(),
+});
+
+export function lineItemSourceFromJSON(
+  jsonString: string,
+): SafeParseResult<LineItemSource, SDKValidationError> {
+  return safeParse(
+    jsonString,
+    (x) => LineItemSource$inboundSchema.parse(JSON.parse(x)),
+    `Failed to parse 'LineItemSource' from JSON`,
+  );
+}
+
+/** @internal */
+export const LineItemType$inboundSchema: z.ZodType<
+  LineItemType,
+  z.ZodTypeDef,
+  unknown
+> = openEnums.inboundSchema(LineItemType);
 
 /** @internal */
 export const LineItemStatus$inboundSchema: z.ZodNativeEnum<
@@ -187,7 +260,8 @@ export const LineItem$inboundSchema: z.ZodType<
   unknown
 > = z.object({
   id: z.string(),
-  subscriptionId: z.string(),
+  subscriptionId: z.string().optional(),
+  source: z.lazy(() => LineItemSource$inboundSchema),
   customerId: z.string(),
   priceId: z.nullable(z.string()).optional(),
   itemId: z.nullable(z.string()).optional(),
@@ -206,8 +280,9 @@ export const LineItem$inboundSchema: z.ZodType<
     z.string().datetime({ offset: true }).transform(v => new Date(v)),
   ).optional(),
   quantity: z.nullable(z.string()).optional(),
-  unitPrice: z.string(),
+  unitPrice: z.nullable(z.string()),
   meteredQuantity: z.nullable(z.string()).optional(),
+  credits: z.nullable(z.string()).optional(),
   usageDiscountIds: z.array(z.string()).optional(),
   paymentTerm: z.nullable(LineItemPaymentTerm$inboundSchema).optional(),
   subtotal: z.string().optional(),

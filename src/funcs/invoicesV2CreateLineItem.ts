@@ -30,7 +30,7 @@ import { Result } from "../types/fp.js";
  * Create Manual Line Item
  *
  * @remarks
- * Create a manual line item for a billing v1 subscription. Manual line items are ad-hoc charges or credits that flow through the same collection pipeline as auto-generated items. Exactly one of subscriptionId or invoiceId must be provided.
+ * Create a manual line item: an ad-hoc charge or credit that flows through the same collection pipeline as generated items. Exactly one of subscriptionId, contractLineId, customerId or invoiceId must be provided. A line with contractLineId belongs to that line of an approved contract, at the version in force, and is in the contract's currency; it is refused with 404 when no contract of yours holds the line, and with 409 when the contract was never approved or the version in force no longer has the line. Two lines may share one contract line and periodStart. A line with customerId alone belongs to the customer only: it is collected at its invoiceAt onto an invoice of the customer, one per currency, which stops at DRAFT for approval and is not charged automatically.
  */
 export function invoicesV2CreateLineItem(
   client: PaygenticCore,

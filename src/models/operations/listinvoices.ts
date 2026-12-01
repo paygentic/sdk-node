@@ -10,13 +10,13 @@ import { SDKValidationError } from "../errors/sdkvalidationerror.js";
 import * as models from "../index.js";
 
 /**
- * Filter for invoices ready for processing (platform only)
+ * Filter for invoices ready for processing (platform only). Lists subscription invoices only: invoices that belong to a customer are not processed this way yet.
  */
 export const NextActionAt = {
   Ready: "ready",
 } as const;
 /**
- * Filter for invoices ready for processing (platform only)
+ * Filter for invoices ready for processing (platform only). Lists subscription invoices only: invoices that belong to a customer are not processed this way yet.
  */
 export type NextActionAt = ClosedEnum<typeof NextActionAt>;
 
@@ -51,7 +51,7 @@ export type ListInvoicesRequest = {
    */
   offset?: number | undefined;
   /**
-   * Filter for invoices ready for processing (platform only)
+   * Filter for invoices ready for processing (platform only). Lists subscription invoices only: invoices that belong to a customer are not processed this way yet.
    */
   nextActionAt?: NextActionAt | undefined;
   /**

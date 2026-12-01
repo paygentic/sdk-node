@@ -1,0 +1,21 @@
+# LineItemSource
+
+Where this line item came from: its subscription, a version of its contract, or a manual line. A manual line added to a subscription has the subscription as its source.
+
+## Example Usage
+
+```typescript
+import { LineItemSource } from "@paygentic/sdk/models";
+
+let value: LineItemSource = {
+  type: "contract",
+};
+```
+
+## Fields
+
+| Field                                                                                                                                                                                         | Type                                                                                                                                                                                          | Required                                                                                                                                                                                      | Description                                                                                                                                                                                   |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`                                                                                                                                                                                        | [models.LineItemSourceType](../models/lineitemsourcetype.md)                                                                                                                                  | :heavy_check_mark:                                                                                                                                                                            | `subscription` for a line of a subscription, `contract` for a line generated from a contract, `manual` for a manual line on a contract line or on a customer alone. More values may be added. |
+| `id`                                                                                                                                                                                          | *string*                                                                                                                                                                                      | :heavy_minus_sign:                                                                                                                                                                            | The subscription or contract ID. On a `manual` line, the contract ID when the line was added to a contract line, else absent.                                                                 |
+| `version`                                                                                                                                                                                     | *number*                                                                                                                                                                                      | :heavy_minus_sign:                                                                                                                                                                            | The contract version the line was generated from. Present only when `type` is `contract`.                                                                                                     |

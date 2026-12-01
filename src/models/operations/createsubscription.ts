@@ -118,7 +118,7 @@ export type CreateSubscriptionRequest = {
    */
   renewalReminderDays?: number | null | undefined;
   /**
-   * Payment term in days ("Net X") applied to every invoice the subscription generates: invoice dueAt = invoice issue date + paymentTermDays. Defaults to 0 ("due on issue"). Valid on any subscription, whatever its payment method. With a non-zero value Invoice 0's payment session expires at its due date, and sending `sessionExpiryMinutes` with it answers 400 `SESSION_EXPIRY_NOT_ALLOWED_WITH_PAYMENT_TERM`.
+   * Payment term in days ("Net X") applied to every invoice the subscription generates: invoice dueAt = invoice issue date + paymentTermDays. Without it the subscription takes the customer's `paymentTermDays`, else the merchant's `defaultPaymentTermDays`, read when the subscription starts, and 0 ("due on issue") when neither is set. Valid on any subscription, whatever its payment method. With a non-zero value Invoice 0's payment session expires at its due date. Sending `sessionExpiryMinutes` beside a non-zero `paymentTermDays` answers 400 `SESSION_EXPIRY_NOT_ALLOWED_WITH_PAYMENT_TERM`; a non-zero term taken from the customer or the merchant overrides it instead.
    */
   paymentTermDays?: number | undefined;
   /**

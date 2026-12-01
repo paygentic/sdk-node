@@ -12,7 +12,7 @@ import { SDKValidationError } from "./errors/sdkvalidationerror.js";
  */
 export type LineCalculationSource = {
   /**
-   * `interval`: a subscription price interval. `price`: a catalog price. `meter`: a billable metric read directly. `entitlement`: the grant engine's reading of an entitlement. `grant`: a grant. `adjustment`: a subscription adjustment. `line`: another line on the invoice. `storedRow`: a figure the line already stored, with `reason`. `merchant`: an amount a merchant entered. `input` is reserved for a value from a system that is not a meter, with `ref` `name` and `eventId` and `asUsed` `value` and `unit`; nothing produces it yet. An open set, so it is a string rather than an enum: known values are `interval`, `price`, `meter`, `entitlement`, `grant`, `adjustment`, `line`, `storedRow`, `merchant`, and new values may be added.
+   * `interval`: a subscription price interval. `price`: a catalog price. `meter`: a billable metric read directly. `entitlement`: the grant engine's reading of an entitlement. `grant`: a grant. `adjustment`: a subscription adjustment. `line`: another line on the invoice. `contractLine`: the contract line a contract line item is rated from, with `ref` `contractLineId` and `asUsed` `fn`, the contract line's own rate before the uplift on a standard and a volume line alike, and `upliftFactor`; the rate billed is `fn` times `upliftFactor`, which an `uplift` step on the price states. `storedRow`: a figure the line already stored, with `reason`. `creditPool`: the credits a credit line drew from a customer's credit pool, with `ref` `poolId` and `pricingUnitId` and `asUsed` `credits`, `funded`, `overage` and `conversionRate`. `merchant`: an amount a merchant entered. `input` is reserved for a value from a system that is not a meter, with `ref` `name` and `eventId` and `asUsed` `value` and `unit`; nothing produces it yet. An open set, so it is a string rather than an enum: known values are `interval`, `price`, `meter`, `entitlement`, `grant`, `adjustment`, `line`, `contractLine`, `storedRow`, `creditPool`, `merchant`, and new values may be added.
    */
   type: string;
   /**
@@ -20,7 +20,7 @@ export type LineCalculationSource = {
    */
   ref?: { [k: string]: any } | undefined;
   /**
-   * The values the calculation read from the resource. A `line` source has `amount`, and `unitPrice` where a step read the line's rate.
+   * The values the calculation read from the resource. A `line` source has `amount`, and `unitPrice` where a step read the line's rate. A `contractLine` source has `fn` and `upliftFactor`.
    */
   asUsed?: { [k: string]: any } | undefined;
   /**

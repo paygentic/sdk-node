@@ -3,9 +3,6 @@
  */
 
 import * as z from "zod/v3";
-import { safeParse } from "../lib/schemas.js";
-import { Result as SafeParseResult } from "../types/fp.js";
-import { SDKValidationError } from "./errors/sdkvalidationerror.js";
 
 /**
  * A catalog price the plan version does not carry. The rate is always stored on the interval, because an added price has no plan slot and so version copy-on-write never freezes a snapshot for it. Omit unitPrice to store the named price's own rate; supply one to store a negotiated rate instead. Supply total and installments instead to collect one obligation over several billing periods.
@@ -38,19 +35,6 @@ export type SubscriptionCreateAddPriceOp = {
 };
 
 /** @internal */
-export const SubscriptionCreateAddPriceOp$inboundSchema: z.ZodType<
-  SubscriptionCreateAddPriceOp,
-  z.ZodTypeDef,
-  unknown
-> = z.object({
-  priceId: z.string(),
-  unitPrice: z.string().optional(),
-  baseQuantity: z.string().optional(),
-  total: z.string().optional(),
-  installments: z.number().int().optional(),
-  amounts: z.array(z.string()).optional(),
-});
-/** @internal */
 export type SubscriptionCreateAddPriceOp$Outbound = {
   priceId: string;
   unitPrice?: string | undefined;
@@ -81,14 +65,5 @@ export function subscriptionCreateAddPriceOpToJSON(
     SubscriptionCreateAddPriceOp$outboundSchema.parse(
       subscriptionCreateAddPriceOp,
     ),
-  );
-}
-export function subscriptionCreateAddPriceOpFromJSON(
-  jsonString: string,
-): SafeParseResult<SubscriptionCreateAddPriceOp, SDKValidationError> {
-  return safeParse(
-    jsonString,
-    (x) => SubscriptionCreateAddPriceOp$inboundSchema.parse(JSON.parse(x)),
-    `Failed to parse 'SubscriptionCreateAddPriceOp' from JSON`,
   );
 }

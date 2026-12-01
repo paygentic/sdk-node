@@ -29,7 +29,7 @@ import { Result } from "../types/fp.js";
  * Get ledger
  *
  * @remarks
- * Returns a chronologically-ordered ledger of the pool's balance history within a required time window: `increment` (a grant funded the pool, including recurrence refills), `decrement` (usage drawdown), `void` (a grant was cancelled early), and `expiration` (a grant's unused balance lapsed at expiry). Each entry carries the pool's running balance immediately before and after it, and the response reports the window's boundary balances at the top level. Pass `granularity` to receive calendar-aligned buckets instead of itemized entries. There is no full-history view in a single call — page through successive windows to see a pool's complete history.
+ * Returns a chronologically-ordered ledger of the pool's committed balance history within a required time window: `increment` (a grant funded the pool, including recurrence refills, or a cancelled invoice returned the credits it had drawn), `decrement` (credits an issued invoice drew), `void` (a grant was cancelled early), and `expiration` (a grant's unused balance lapsed at expiry). Each entry carries the pool's running balance immediately before and after it, and the response reports the window's boundary balances at the top level. Usage that no invoice has settled yet is not an entry: the first page also carries `pending`, an estimate of it. Pass `granularity` to receive calendar-aligned buckets, a sampled view that adds the estimated draw of open periods, instead of itemized entries. Key entries on `id`. There is no full-history view in a single call — page through successive windows to see a pool's complete history.
  */
 export function creditPoolsGetCreditPoolLedger(
   client: PaygenticCore,

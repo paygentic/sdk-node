@@ -212,13 +212,17 @@ export type Invoice = {
    */
   paidAt?: Date | null | undefined;
   /**
-   * When the invoice was issued, in the subscription's effective time (test-clock time on a test clock). Revenue and profitability windows count the invoice by this instant. Null until the invoice is issued.
+   * When the invoice was issued, in its owner's effective time (test-clock time on the subscription's test clock, or for an invoice without one its customer's). Revenue and profitability windows count the invoice by this instant. Null until the invoice is issued.
    */
   issuedAt?: Date | null | undefined;
   /**
-   * Payment due date snapshotted at invoice-create time as the issue date + subscription.paymentTermDays, anchored to midnight UTC. Null only for invoices created before this feature shipped (no backfill).
+   * Payment due date: the issue date plus the invoice's payment term, at midnight UTC. Until the invoice is issued it is provisional and can still move; from issue it is fixed. Null only for invoices created before this field existed (no backfill).
    */
   dueAt?: Date | null | undefined;
+  /**
+   * Payment term in days ("Net X"). On a DRAFT that belongs to a customer, the term set on it with `PATCH /v2/invoices/{id}`, or null when none is set and the invoice follows its customer's or merchant's term. Once issued, the term recorded on it at issue, or null where none was recorded. `dueAt` is the authoritative due date.
+   */
+  paymentTermDays: number | null;
   /**
    * Payment URL for completing payment (only present when status is ISSUED and unpaidAmount > 0)
    */
@@ -256,9 +260,9 @@ export type Invoice = {
    */
   status: InvoiceStatus;
   /**
-   * The subscription ID this invoice belongs to
+   * The subscription ID this invoice belongs to. Absent on an invoice that belongs to a customer rather than a subscription.
    */
-  subscriptionId: string;
+  subscriptionId?: string | undefined;
   /**
    * The customer ID that owns this invoice
    */
@@ -392,6 +396,7 @@ export const Invoice$inboundSchema: z.ZodType<Invoice, z.ZodTypeDef, unknown> =
     dueAt: z.nullable(
       z.string().datetime({ offset: true }).transform(v => new Date(v)),
     ).optional(),
+    paymentTermDays: z.nullable(z.number().int()),
     paymentUrl: z.nullable(z.string()).optional(),
     pdfUrl: z.nullable(z.string()).optional(),
     pdfSource: z.nullable(PdfSource$inboundSchema).optional(),
@@ -406,7 +411,7 @@ export const Invoice$inboundSchema: z.ZodType<Invoice, z.ZodTypeDef, unknown> =
     permalink: z.nullable(z.string()).optional(),
     sequenceNumber: z.number().int(),
     status: InvoiceStatus$inboundSchema,
-    subscriptionId: z.string(),
+    subscriptionId: z.string().optional(),
     customerId: z.string(),
     subtotal: z.string(),
     tax: z.nullable(z.lazy(() => Tax$inboundSchema)).optional(),

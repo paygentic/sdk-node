@@ -12,11 +12,11 @@ import { SDKValidationError } from "./errors/sdkvalidationerror.js";
  */
 export type AccountFigure = {
   /**
-   * Number of invoices with an amount due above zero. A credit invoice, or one whose amount due rounds to zero, is not counted.
+   * Number of invoices whose printed amount due is above zero, whatever the accounting system shows paid. A credit invoice, or one whose amount due rounds to zero, is not counted.
    */
   count: number;
   /**
-   * Total amount due in major units of the currency, in its decimal places
+   * Total amount due in major units of the currency, in its decimal places, less what the connected accounting system shows paid
    */
   amount: string;
 };

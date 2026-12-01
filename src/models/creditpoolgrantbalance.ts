@@ -51,11 +51,11 @@ export type CreditPoolGrantBalance = {
    */
   status: CreditPoolGrantStatus;
   /**
-   * Credits left on the grant now. Computed at read time. 0 unless the grant is active.
+   * Committed credits left on the grant: `grantedToDate` less `consumed`. It leaves out usage that is not invoiced yet, so it can be more than the customer can spend; read `balance` on `GET /v0/creditPools/{id}` for that. 0 unless the grant is active.
    */
   remainingBalance: number;
   /**
-   * Credits drawn from the grant so far.
+   * Credits that issued invoices drew from the grant, less any that a cancel returned. Usage that is not invoiced yet is not counted; read `balance` on `GET /v0/creditPools/{id}` for what the customer can spend.
    */
   consumed: number;
   /**

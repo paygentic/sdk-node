@@ -6,6 +6,14 @@ import * as z from "zod/v3";
 import { safeParse } from "../lib/schemas.js";
 import { ClosedEnum } from "../types/enums.js";
 import { Result as SafeParseResult } from "../types/fp.js";
+import {
+  CreditPoolLedgerFeature,
+  CreditPoolLedgerFeature$inboundSchema,
+} from "./creditpoolledgerfeature.js";
+import {
+  CreditPoolLedgerGrant,
+  CreditPoolLedgerGrant$inboundSchema,
+} from "./creditpoolledgergrant.js";
 import { SDKValidationError } from "./errors/sdkvalidationerror.js";
 
 export const CreditPoolLedgerEntryObject = {
@@ -30,18 +38,13 @@ export const EntryType = {
 export type EntryType = ClosedEnum<typeof EntryType>;
 
 /**
- * The grant this entry relates to — the grant that funded the pool for `increment`, or the grant whose balance changed for `decrement`, `void`, and `expiration`.
+ * The credit price the credits were drawn through. Set on a `decrement` and on a reversal; null on every other entry.
  */
-export type CreditPoolLedgerEntryGrant = {
+export type CreditPoolLedgerEntryPrice = {
+  /**
+   * The price id.
+   */
   id: string;
-  /**
-   * The grant's own expiry, or null if it never expires.
-   */
-  expiresAt: Date | null;
-  /**
-   * The pool's pricing-unit conversion rate ($ per credit), as a decimal string.
-   */
-  conversionRate: string;
 };
 
 /**
@@ -49,7 +52,7 @@ export type CreditPoolLedgerEntryGrant = {
  */
 export type CreditPoolLedgerEntry = {
   /**
-   * Entry identifier. For an `increment` entry produced by a grant's original funding, this is the grant's own id (`grt_…`) and is stable across requests. For every other entry (recurrence-refill increments, `decrement`, `void`, `expiration`), this id is derived per request and is not a stable identifier for polling — key on `(grant.id, entryType, at)` instead.
+   * Entry identifier, stable across requests: key on `id`. A `decrement` carries the id of its draw record, a reversal its own record id, the first `increment` of a grant the grant's id (`grt_…`), and a refill, `void` or `expiration` an id derived from the grant and the instant. Two draws of one price from one grant at one instant are two entries with different ids.
    */
   id: string;
   object: CreditPoolLedgerEntryObject;
@@ -66,21 +69,34 @@ export type CreditPoolLedgerEntry = {
    */
   at: Date;
   /**
-   * Signed change to the pool's total balance from this entry. Positive for `increment`; negative (or zero) for `decrement`, `void`, and `expiration`.
+   * Signed change to the pool's committed balance from this entry. Positive for `increment`, including the reversal of a draw; negative (or zero) for `decrement`, `void`, and `expiration`.
    */
   amount: number;
   /**
-   * Pool's total balance immediately before this entry.
+   * Pool's committed balance immediately before this entry.
    */
   startingBalance: number;
   /**
-   * Pool's total balance immediately after this entry.
+   * Pool's committed balance immediately after this entry.
    */
   endingBalance: number;
+  grant: CreditPoolLedgerGrant;
   /**
-   * The grant this entry relates to — the grant that funded the pool for `increment`, or the grant whose balance changed for `decrement`, `void`, and `expiration`.
+   * The credit price the credits were drawn through. Set on a `decrement` and on a reversal; null on every other entry.
    */
-  grant: CreditPoolLedgerEntryGrant;
+  price: CreditPoolLedgerEntryPrice | null;
+  /**
+   * Every metered feature of the price, sorted by `key`, including features deleted after they were attached. Set on a `decrement` and on a reversal; null on every other entry.
+   */
+  features: Array<CreditPoolLedgerFeature> | null;
+  /**
+   * The metric value of the usage of the billed period the draw covers, in the metric's own unit. A draw funded from several grants appears as one decrement per grant, and each repeats the period's whole usage: sum `amount`, never `quantity`, across decrements. A reversal carries the quantity of the draw it undoes. Null on every other entry.
+   */
+  quantity: number | null;
+  /**
+   * On a reversal, the `id` of the `decrement` entry it undoes. Null on every other entry.
+   */
+  reverses: string | null;
 };
 
 /** @internal */
@@ -93,25 +109,21 @@ export const EntryType$inboundSchema: z.ZodNativeEnum<typeof EntryType> = z
   .nativeEnum(EntryType);
 
 /** @internal */
-export const CreditPoolLedgerEntryGrant$inboundSchema: z.ZodType<
-  CreditPoolLedgerEntryGrant,
+export const CreditPoolLedgerEntryPrice$inboundSchema: z.ZodType<
+  CreditPoolLedgerEntryPrice,
   z.ZodTypeDef,
   unknown
 > = z.object({
   id: z.string(),
-  expiresAt: z.nullable(
-    z.string().datetime({ offset: true }).transform(v => new Date(v)),
-  ),
-  conversionRate: z.string(),
 });
 
-export function creditPoolLedgerEntryGrantFromJSON(
+export function creditPoolLedgerEntryPriceFromJSON(
   jsonString: string,
-): SafeParseResult<CreditPoolLedgerEntryGrant, SDKValidationError> {
+): SafeParseResult<CreditPoolLedgerEntryPrice, SDKValidationError> {
   return safeParse(
     jsonString,
-    (x) => CreditPoolLedgerEntryGrant$inboundSchema.parse(JSON.parse(x)),
-    `Failed to parse 'CreditPoolLedgerEntryGrant' from JSON`,
+    (x) => CreditPoolLedgerEntryPrice$inboundSchema.parse(JSON.parse(x)),
+    `Failed to parse 'CreditPoolLedgerEntryPrice' from JSON`,
   );
 }
 
@@ -129,7 +141,11 @@ export const CreditPoolLedgerEntry$inboundSchema: z.ZodType<
   amount: z.number(),
   startingBalance: z.number(),
   endingBalance: z.number(),
-  grant: z.lazy(() => CreditPoolLedgerEntryGrant$inboundSchema),
+  grant: CreditPoolLedgerGrant$inboundSchema,
+  price: z.nullable(z.lazy(() => CreditPoolLedgerEntryPrice$inboundSchema)),
+  features: z.nullable(z.array(CreditPoolLedgerFeature$inboundSchema)),
+  quantity: z.nullable(z.number()),
+  reverses: z.nullable(z.string()),
 });
 
 export function creditPoolLedgerEntryFromJSON(

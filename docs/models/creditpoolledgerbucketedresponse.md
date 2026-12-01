@@ -21,6 +21,8 @@ let value: CreditPoolLedgerBucketedResponse = {
       voided: 9673.52,
       expired: 9958.75,
       entryCount: 741481,
+      drawdown: [],
+      estimated: true,
     },
   ],
   pagination: {

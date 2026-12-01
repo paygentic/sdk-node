@@ -27,6 +27,7 @@ export const DeleteCustomerType = {
   Disputes: "disputes",
   Entitlements: "entitlements",
   SubscriptionProposals: "subscriptionProposals",
+  Contracts: "contracts",
 } as const;
 export type DeleteCustomerType = OpenEnum<typeof DeleteCustomerType>;
 

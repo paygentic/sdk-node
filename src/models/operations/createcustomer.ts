@@ -52,6 +52,14 @@ export type CreateCustomerRequest = {
    * An object mapping plan IDs, metric IDs, or 'default' to a tax rate percentage (e.g., 13 for 13%)
    */
   taxRates?: { [k: string]: number } | undefined;
+  /**
+   * Payment term in days ("Net X") of this customer's invoices that belong to the customer rather than to a subscription, such as contract and manual invoices, and of a subscription started for the customer without its own `paymentTermDays`. Without it both take the merchant's `defaultPaymentTermDays`.
+   */
+  paymentTermDays?: number | undefined;
+  /**
+   * A test clock of the same merchant, not deleted, that drives this customer's contract billing. Applies to contracts only: a subscription keeps its own test clock. Refused with 400 in production.
+   */
+  testClockId?: string | undefined;
 };
 
 /**
@@ -112,6 +120,8 @@ export type CreateCustomerRequest$Outbound = {
   taxId?: string | undefined;
   externalId?: string | undefined;
   taxRates?: { [k: string]: number } | undefined;
+  paymentTermDays?: number | undefined;
+  testClockId?: string | undefined;
 };
 
 /** @internal */
@@ -126,6 +136,8 @@ export const CreateCustomerRequest$outboundSchema: z.ZodType<
   taxId: z.string().optional(),
   externalId: z.string().optional(),
   taxRates: z.record(z.number()).optional(),
+  paymentTermDays: z.number().int().optional(),
+  testClockId: z.string().optional(),
 });
 
 export function createCustomerRequestToJSON(

@@ -234,6 +234,15 @@ run();
 * [listScheduleInvoices](docs/sdks/billingschedules/README.md#listscheduleinvoices) - List staged invoices
 * [generateScheduleInvoices](docs/sdks/billingschedules/README.md#generatescheduleinvoices) - Generate staged invoices
 
+### [Contracts](docs/sdks/contracts/README.md)
+
+* [createContract](docs/sdks/contracts/README.md#createcontract) - Create
+* [listContracts](docs/sdks/contracts/README.md#listcontracts) - List
+* [getContract](docs/sdks/contracts/README.md#getcontract) - Get
+* [updateContract](docs/sdks/contracts/README.md#updatecontract) - Update
+* [decideContract](docs/sdks/contracts/README.md#decidecontract) - Approve or reject
+* [getContractProjected](docs/sdks/contracts/README.md#getcontractprojected) - Projected invoices
+
 ### [Costs](docs/sdks/costs/README.md)
 
 * [createCost](docs/sdks/costs/README.md#createcost) - Create
@@ -434,15 +443,6 @@ run();
 * [update](docs/sdks/rules/README.md#update) - Update Rule
 * [delete](docs/sdks/rules/README.md#delete) - Delete Rule
 
-### [SubscriptionProposals](docs/sdks/subscriptionproposals/README.md)
-
-* [listSubscriptionProposals](docs/sdks/subscriptionproposals/README.md#listsubscriptionproposals) - List
-* [createSubscriptionProposal](docs/sdks/subscriptionproposals/README.md#createsubscriptionproposal) - Create
-* [getSubscriptionProposal](docs/sdks/subscriptionproposals/README.md#getsubscriptionproposal) - Get
-* [updateSubscriptionProposal](docs/sdks/subscriptionproposals/README.md#updatesubscriptionproposal) - Amend
-* [decideSubscriptionProposal](docs/sdks/subscriptionproposals/README.md#decidesubscriptionproposal) - Approve or reject
-* [listSubscriptionProposalProjectedInvoices](docs/sdks/subscriptionproposals/README.md#listsubscriptionproposalprojectedinvoices) - List projected
-
 ### [Subscriptions](docs/sdks/subscriptions/README.md)
 
 * [list](docs/sdks/subscriptions/README.md#list) - List
@@ -519,6 +519,12 @@ To read more about standalone functions, check [FUNCTIONS.md](./FUNCTIONS.md).
 - [`billingSchedulesListScheduleInvoices`](docs/sdks/billingschedules/README.md#listscheduleinvoices) - List staged invoices
 - [`billingSchedulesReplaceScheduleIntervals`](docs/sdks/billingschedules/README.md#replacescheduleintervals) - Replace schedule intervals
 - [`billingSchedulesUpdateBillingSchedule`](docs/sdks/billingschedules/README.md#updatebillingschedule) - Update a billing schedule
+- [`contractsCreateContract`](docs/sdks/contracts/README.md#createcontract) - Create
+- [`contractsDecideContract`](docs/sdks/contracts/README.md#decidecontract) - Approve or reject
+- [`contractsGetContract`](docs/sdks/contracts/README.md#getcontract) - Get
+- [`contractsGetContractProjected`](docs/sdks/contracts/README.md#getcontractprojected) - Projected invoices
+- [`contractsListContracts`](docs/sdks/contracts/README.md#listcontracts) - List
+- [`contractsUpdateContract`](docs/sdks/contracts/README.md#updatecontract) - Update
 - [`costsCreateCost`](docs/sdks/costs/README.md#createcost) - Create
 - [`costsDeleteCost`](docs/sdks/costs/README.md#deletecost) - Delete
 - [`costsGetCost`](docs/sdks/costs/README.md#getcost) - Get
@@ -638,12 +644,6 @@ To read more about standalone functions, check [FUNCTIONS.md](./FUNCTIONS.md).
 - [`sourcesRulesList`](docs/sdks/rules/README.md#list) - List Rules
 - [`sourcesRulesUpdate`](docs/sdks/rules/README.md#update) - Update Rule
 - [`sourcesUpdate`](docs/sdks/sources/README.md#update) - Update
-- [`subscriptionProposalsCreateSubscriptionProposal`](docs/sdks/subscriptionproposals/README.md#createsubscriptionproposal) - Create
-- [`subscriptionProposalsDecideSubscriptionProposal`](docs/sdks/subscriptionproposals/README.md#decidesubscriptionproposal) - Approve or reject
-- [`subscriptionProposalsGetSubscriptionProposal`](docs/sdks/subscriptionproposals/README.md#getsubscriptionproposal) - Get
-- [`subscriptionProposalsListSubscriptionProposalProjectedInvoices`](docs/sdks/subscriptionproposals/README.md#listsubscriptionproposalprojectedinvoices) - List projected
-- [`subscriptionProposalsListSubscriptionProposals`](docs/sdks/subscriptionproposals/README.md#listsubscriptionproposals) - List
-- [`subscriptionProposalsUpdateSubscriptionProposal`](docs/sdks/subscriptionproposals/README.md#updatesubscriptionproposal) - Amend
 - [`subscriptionsCreate`](docs/sdks/subscriptions/README.md#create) - Create
 - [`subscriptionsCreateSubscriptionAdjustment`](docs/sdks/subscriptions/README.md#createsubscriptionadjustment) - Create Adjustment
 - [`subscriptionsDeleteSubscriptionAdjustment`](docs/sdks/subscriptions/README.md#deletesubscriptionadjustment) - Delete Adjustment
@@ -809,12 +809,12 @@ run();
 
 **Inherit from [`PaygenticError`](./src/models/errors/paygenticerror.ts)**:
 * [`ValidationError`](./src/models/errors/validationerror.ts): Bad Request - The request could not be understood or was missing required parameters. Status code `400`. Applicable to 114 of 171 methods.*
-* [`SubscriptionProposalConflictError`](./src/models/errors/subscriptionproposalconflicterror.ts): A 409 of a proposal route. Branch on `code`, never on `message`. Status code `409`. Applicable to 4 of 171 methods.*
 * [`RetryPaymentResponseError`](./src/models/errors/retrypaymentresponseerror.ts): The result of a payment retry. Every response status of the retry operation that is not an error envelope uses this shape. Applicable to 1 of 171 methods.*
 * [`DeleteCustomerConflictError`](./src/models/errors/deletecustomerconflicterror.ts): Customer cannot be deleted due to active dependencies. Status code `409`. Applicable to 1 of 171 methods.*
 * [`DeleteFeeConflictError`](./src/models/errors/deletefeeconflicterror.ts): Fee cannot be deleted because it has associated prices. Status code `409`. Applicable to 1 of 171 methods.*
 * [`UpdatePriceConflictError`](./src/models/errors/updatepriceconflicterror.ts): Price cannot be changed: a subscription still bills it directly, or a pending subscription proposal names it. Status code `409`. Applicable to 1 of 171 methods.*
 * [`DeletePriceConflictError`](./src/models/errors/deletepriceconflicterror.ts): Price cannot be deleted: a live plan or subscription still references it, or a pending subscription proposal names it. Status code `409`. Applicable to 1 of 171 methods.*
+* [`UpdateItemConflictError`](./src/models/errors/updateitemconflicterror.ts): The item cannot be archived because a live contract uses it. Status code `409`. Applicable to 1 of 171 methods.*
 * [`UnprocessableEntityError`](./src/models/errors/unprocessableentityerror.ts): `hosted_link` only: Paygentic cannot create a payment link. The `code` field gives the cause: `INVOICE_NOT_LINKABLE_STATUS` (the invoice is not `ISSUED` or `PAYMENT_FAILED`; do not retry), `INVOICE_NO_BALANCE` (no amount is unpaid; treat the invoice as paid), or `MERCHANT_NO_PAYMENT_ACCOUNT` (the merchant has no connected payment account; retry after onboarding is complete). Status code `422`. Applicable to 1 of 171 methods.*
 * [`ResponseValidationError`](./src/models/errors/responsevalidationerror.ts): Type mismatch between the data returned from the server and the structure expected by the SDK. See `error.rawValue` for the raw value and `error.pretty()` for a nicely formatted multi-line string.
 

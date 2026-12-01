@@ -9,6 +9,10 @@ import {
   CreditPoolLedgerEntry,
   CreditPoolLedgerEntry$inboundSchema,
 } from "./creditpoolledgerentry.js";
+import {
+  CreditPoolLedgerPending,
+  CreditPoolLedgerPending$inboundSchema,
+} from "./creditpoolledgerpending.js";
 import { SDKValidationError } from "./errors/sdkvalidationerror.js";
 import {
   OffsetPagination,
@@ -25,9 +29,13 @@ export type CreditPoolLedgerItemizedResponse = {
    */
   endingBalance: number;
   /**
-   * Ledger entries within the requested window, ordered oldest first.
+   * Committed ledger entries within the requested window, ordered oldest first.
    */
   entries: Array<CreditPoolLedgerEntry>;
+  /**
+   * An estimate of what no invoice has settled yet, as of `asOf`. It never changes `startingBalance` or `endingBalance`, and the `entryType` filter does not narrow it.
+   */
+  pending?: CreditPoolLedgerPending | undefined;
   /**
    * Offset-based pagination response.
    */
@@ -43,6 +51,7 @@ export const CreditPoolLedgerItemizedResponse$inboundSchema: z.ZodType<
   startingBalance: z.number(),
   endingBalance: z.number(),
   entries: z.array(CreditPoolLedgerEntry$inboundSchema),
+  pending: CreditPoolLedgerPending$inboundSchema.optional(),
   pagination: OffsetPagination$inboundSchema,
 });
 

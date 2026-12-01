@@ -9,11 +9,11 @@ import { SDKValidationError } from "./errors/sdkvalidationerror.js";
 
 export type GroupTrendEntry = {
   /**
-   * Unique identifier for the group (e.g. plan ID, or 'other')
+   * Unique identifier for the group: a plan ID, 'none' for invoices with no plan, or 'other'
    */
   groupKey: string;
   /**
-   * Human-readable label for the group (e.g. plan name)
+   * Human-readable label for the group: a plan name, 'No plan', or 'Other'
    */
   groupLabel: string;
   /**

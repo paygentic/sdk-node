@@ -34,6 +34,14 @@ export type UpdateCustomerRequestBody = {
    * Merchant-defined identifier for this customer in their own system. Set to null to clear.
    */
   externalId?: string | null | undefined;
+  /**
+   * Payment term in days ("Net X") of this customer's invoices that belong to the customer rather than to a subscription, such as contract and manual invoices, and of a subscription started for the customer without its own `paymentTermDays`. Set to null to fall back to the merchant's `defaultPaymentTermDays`. A subscription already started keeps the term it started with.
+   */
+  paymentTermDays?: number | null | undefined;
+  /**
+   * A test clock of the same merchant, not deleted, that drives this customer's contract billing. Applies to contracts only: a subscription keeps its own test clock. Refused with 400 in production. Set to null to detach the clock.
+   */
+  testClockId?: string | null | undefined;
   taxRates?: number | { [k: string]: number } | undefined;
   /**
    * Notification preferences for this customer. Only provided fields are updated.
@@ -93,6 +101,8 @@ export function notificationSettingsToJSON(
 export type UpdateCustomerRequestBody$Outbound = {
   taxId?: string | null | undefined;
   externalId?: string | null | undefined;
+  paymentTermDays?: number | null | undefined;
+  testClockId?: string | null | undefined;
   taxRates?: number | { [k: string]: number } | undefined;
   notificationSettings?: NotificationSettings$Outbound | undefined;
 };
@@ -105,6 +115,8 @@ export const UpdateCustomerRequestBody$outboundSchema: z.ZodType<
 > = z.object({
   taxId: z.nullable(z.string()).optional(),
   externalId: z.nullable(z.string()).optional(),
+  paymentTermDays: z.nullable(z.number().int()).optional(),
+  testClockId: z.nullable(z.string()).optional(),
   taxRates: z.union([z.number(), z.record(z.number())]).optional(),
   notificationSettings: z.lazy(() => NotificationSettings$outboundSchema)
     .optional(),

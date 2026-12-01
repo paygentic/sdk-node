@@ -6,7 +6,7 @@
 import { DeleteCustomerBlocker } from "@paygentic/sdk/models/operations";
 
 let value: DeleteCustomerBlocker = {
-  type: "entitlements",
+  type: "subscriptionProposals",
   count: 948917,
   items: [
     {},

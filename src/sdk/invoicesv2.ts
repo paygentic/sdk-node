@@ -58,7 +58,7 @@ export class InvoicesV2 extends ClientSDK {
    * Create Manual Line Item
    *
    * @remarks
-   * Create a manual line item for a billing v1 subscription. Manual line items are ad-hoc charges or credits that flow through the same collection pipeline as auto-generated items. Exactly one of subscriptionId or invoiceId must be provided.
+   * Create a manual line item: an ad-hoc charge or credit that flows through the same collection pipeline as generated items. Exactly one of subscriptionId, contractLineId, customerId or invoiceId must be provided. A line with contractLineId belongs to that line of an approved contract, at the version in force, and is in the contract's currency; it is refused with 404 when no contract of yours holds the line, and with 409 when the contract was never approved or the version in force no longer has the line. Two lines may share one contract line and periodStart. A line with customerId alone belongs to the customer only: it is collected at its invoiceAt onto an invoice of the customer, one per currency, which stops at DRAFT for approval and is not charged automatically.
    */
   async createLineItem(
     request: operations.CreateLineItemRequest,
@@ -222,7 +222,7 @@ export class InvoicesV2 extends ClientSDK {
    * @remarks
    * Charge the customer's saved payment method again for an unpaid invoice.
    *
-   * The invoice must be in status `ISSUED` or `PAYMENT_FAILED`, auto-charge must be on for its subscription, and the invoice must have a payment session. If not, the response is 400.
+   * The invoice must be in status `ISSUED` or `PAYMENT_FAILED`, auto-charge must be on for its subscription (an invoice that belongs to a customer is never auto-charged), and the invoice must have a payment session. If not, the response is 400.
    *
    * The response status tells you the result. Only 200 means that the charge succeeded. Every other response from this operation that has a `retry_payment_result` body has `success: false`, and `error.code` gives the reason:
    *

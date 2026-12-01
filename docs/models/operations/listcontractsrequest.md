@@ -1,0 +1,20 @@
+# ListContractsRequest
+
+## Example Usage
+
+```typescript
+import { ListContractsRequest } from "@paygentic/sdk/models/operations";
+
+let value: ListContractsRequest = {};
+```
+
+## Fields
+
+| Field                                                                                                            | Type                                                                                                             | Required                                                                                                         | Description                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `merchantId`                                                                                                     | *string*                                                                                                         | :heavy_minus_sign:                                                                                               | Return only this merchant's contracts.                                                                           |
+| `customerId`                                                                                                     | *string*                                                                                                         | :heavy_minus_sign:                                                                                               | Return only this customer's contracts.                                                                           |
+| `status`                                                                                                         | [models.ContractStatus](../../models/contractstatus.md)[]                                                        | :heavy_minus_sign:                                                                                               | Return contracts in any of these statuses. Repeat the parameter to pass several. Omit it to return every status. |
+| `hasPendingChange`                                                                                               | *boolean*                                                                                                        | :heavy_minus_sign:                                                                                               | `true`: only contracts that wait for a decision. `false`: only the others.                                       |
+| `limit`                                                                                                          | *number*                                                                                                         | :heavy_minus_sign:                                                                                               | Number of contracts to return.                                                                                   |
+| `offset`                                                                                                         | *number*                                                                                                         | :heavy_minus_sign:                                                                                               | Number of contracts to skip.                                                                                     |

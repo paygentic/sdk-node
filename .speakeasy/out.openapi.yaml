@@ -62,7 +62,7 @@
     },
     {
       "name": "CreditPools",
-      "description": "A `CreditPool` is the `(customer, pricingUnit)` identity that credit-denominated prices draw down. The balance itself lives on grants, not on the pool; the pool survives subscription changes. There is one pool per `(customer, pricingUnit)`."
+      "description": "A `CreditPool` is the `(customer, pricingUnit)` identity that credit-denominated prices draw down. Credits are added by grants. The pool survives subscription changes, and there is one pool per `(customer, pricingUnit)`. Read what the customer can spend from `balance` on `GET /v0/creditPools/{id}`."
     },
     {
       "name": "Products",
@@ -77,8 +77,8 @@
       "description": "A `Subscription` is a customer's commitment to purchase a `Product` following the terms of a `Plan` and its linked `Prices`."
     },
     {
-      "name": "Subscription Proposals",
-      "description": "A `SubscriptionProposal` holds the values of a subscription until a person on your team approves or rejects it. Nothing is billed while it waits."
+      "name": "Contracts",
+      "description": "A `Contract` is a set of priced lines with a fixed term, owned by one customer and billed in one currency. Every contract, and every change to it, is approved before it bills."
     },
     {
       "name": "Users",
@@ -1157,6 +1157,16 @@
                   },
                   "taxRates": {
                     "$ref": "#/components/schemas/TaxRates"
+                  },
+                  "paymentTermDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 365,
+                    "description": "Payment term in days (\"Net X\") of this customer's invoices that belong to the customer rather than to a subscription, such as contract and manual invoices, and of a subscription started for the customer without its own `paymentTermDays`. Without it both take the merchant's `defaultPaymentTermDays`."
+                  },
+                  "testClockId": {
+                    "type": "string",
+                    "description": "A test clock of the same merchant, not deleted, that drives this customer's contract billing. Applies to contracts only: a subscription keeps its own test clock. Refused with 400 in production."
                   }
                 }
               },
@@ -1382,7 +1392,8 @@
                                   "invoices",
                                   "disputes",
                                   "entitlements",
-                                  "subscriptionProposals"
+                                  "subscriptionProposals",
+                                  "contracts"
                                 ],
                                 "x-speakeasy-unknown-values": "allow"
                               },
@@ -1443,6 +1454,18 @@
                     "nullable": true,
                     "maxLength": 255,
                     "description": "Merchant-defined identifier for this customer in their own system. Set to null to clear."
+                  },
+                  "paymentTermDays": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0,
+                    "maximum": 365,
+                    "description": "Payment term in days (\"Net X\") of this customer's invoices that belong to the customer rather than to a subscription, such as contract and manual invoices, and of a subscription started for the customer without its own `paymentTermDays`. Set to null to fall back to the merchant's `defaultPaymentTermDays`. A subscription already started keeps the term it started with."
+                  },
+                  "testClockId": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "A test clock of the same merchant, not deleted, that drives this customer's contract billing. Applies to contracts only: a subscription keeps its own test clock. Refused with 400 in production. Set to null to detach the clock."
                   },
                   "taxRates": {
                     "oneOf": [
@@ -5552,7 +5575,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreditPool"
+                  "$ref": "#/components/schemas/CreditPoolWithBalance"
                 }
               }
             }
@@ -5589,7 +5612,7 @@
           "CreditPools"
         ],
         "summary": "List grants",
-        "description": "Lists the grants on the pool, with the credits left on each. Active and scheduled grants come first, in the order they are spent: lowest priority first, then soonest expiry (no expiry last), then oldest. Expired and voided grants come after, newest first. `remainingBalance` is the grant's balance from the same replay the ledger runs, computed at read time from the usage so far. It is 0 unless the grant is active. Statuses and balances are computed at one instant, returned as `asOf`. It defaults to the pool's current time: the test clock time of the customer's newest active subscription if it has one, otherwise now. A later `at` is read as the pool's current time. Pass `at` to read at a different instant.",
+        "description": "Lists the grants on the pool, with the committed credits left on each. Active and scheduled grants come first, in the order they are spent: lowest priority first, then the grant that ends soonest (its `expiresAt`, or its `voidedAt` if that is earlier; no end last), then oldest. Expired and voided grants come after, newest first. `remainingBalance` and `consumed` are committed figures, as in the ledger: they count the draws of issued invoices only, and leave out usage that is not invoiced yet and the planned credits of invoices that are not issued. So `remainingBalance` can be more than the customer can spend. For that, read `balance` on `GET /v0/creditPools/{id}`. `remainingBalance` is 0 unless the grant is active. Statuses and balances are computed at one instant, returned as `asOf`. It defaults to the pool's current time: the test clock time of the customer's newest active subscription if it has one, otherwise now. A later `at` is read as the pool's current time. Pass `at` to read at a different instant.",
         "operationId": "listCreditPoolGrants",
         "parameters": [
           {
@@ -5765,7 +5788,7 @@
           "CreditPools"
         ],
         "summary": "Get ledger",
-        "description": "Returns a chronologically-ordered ledger of the pool's balance history within a required time window: `increment` (a grant funded the pool, including recurrence refills), `decrement` (usage drawdown), `void` (a grant was cancelled early), and `expiration` (a grant's unused balance lapsed at expiry). Each entry carries the pool's running balance immediately before and after it, and the response reports the window's boundary balances at the top level. Pass `granularity` to receive calendar-aligned buckets instead of itemized entries. There is no full-history view in a single call — page through successive windows to see a pool's complete history.",
+        "description": "Returns a chronologically-ordered ledger of the pool's committed balance history within a required time window: `increment` (a grant funded the pool, including recurrence refills, or a cancelled invoice returned the credits it had drawn), `decrement` (credits an issued invoice drew), `void` (a grant was cancelled early), and `expiration` (a grant's unused balance lapsed at expiry). Each entry carries the pool's running balance immediately before and after it, and the response reports the window's boundary balances at the top level. Usage that no invoice has settled yet is not an entry: the first page also carries `pending`, an estimate of it. Pass `granularity` to receive calendar-aligned buckets, a sampled view that adds the estimated draw of open periods, instead of itemized entries. Key entries on `id`. There is no full-history view in a single call — page through successive windows to see a pool's complete history.",
         "operationId": "getCreditPoolLedger",
         "parameters": [
           {
@@ -5813,7 +5836,7 @@
                 "month"
               ]
             },
-            "description": "Roll the ledger up into calendar-aligned buckets (UTC) instead of itemized entries. Calendar periods with no activity are omitted from the response. To see the individual entries behind a bucket, request the itemized ledger (omit `granularity`) with the same `entryType` filter and `from`/`to` narrowed to that bucket's `period`."
+            "description": "Roll the ledger up into calendar-aligned buckets (UTC) instead of itemized entries. Calendar periods with no activity are omitted from the response. A window of more than 800 buckets is refused with a 400 before any usage is read: `hour` allows at most 33 days, `day` and `month` the 366-day window limit. To see the individual entries behind a bucket, request the itemized ledger (omit `granularity`) with the same `entryType` filter and `from`/`to` narrowed to that bucket's `period`."
           },
           {
             "name": "limit",
@@ -7791,7 +7814,7 @@
                   },
                   "paymentTermDays": {
                     "type": "integer",
-                    "description": "Payment term in days (\"Net X\") applied to every invoice the subscription generates: invoice dueAt = invoice issue date + paymentTermDays. Defaults to 0 (\"due on issue\"). Valid on any subscription, whatever its payment method. With a non-zero value Invoice 0's payment session expires at its due date, and sending `sessionExpiryMinutes` with it answers 400 `SESSION_EXPIRY_NOT_ALLOWED_WITH_PAYMENT_TERM`.",
+                    "description": "Payment term in days (\"Net X\") applied to every invoice the subscription generates: invoice dueAt = invoice issue date + paymentTermDays. Without it the subscription takes the customer's `paymentTermDays`, else the merchant's `defaultPaymentTermDays`, read when the subscription starts, and 0 (\"due on issue\") when neither is set. Valid on any subscription, whatever its payment method. With a non-zero value Invoice 0's payment session expires at its due date. Sending `sessionExpiryMinutes` beside a non-zero `paymentTermDays` answers 400 `SESSION_EXPIRY_NOT_ALLOWED_WITH_PAYMENT_TERM`; a non-zero term taken from the customer or the merchant overrides it instead.",
                     "minimum": 0,
                     "maximum": 365
                   },
@@ -9198,14 +9221,85 @@
         "x-permission": "subscriptionAdjustments:write"
       }
     },
-    "/v0/subscriptionProposals": {
+    "/v0/contracts": {
+      "post": {
+        "tags": [
+          "Contracts"
+        ],
+        "summary": "Create",
+        "operationId": "createContract",
+        "description": "Creates a contract as a draft for a customer of your merchant. Nothing is billed until the contract is approved. Both `autoApprove` values are required, with no default. A customer, item, billable metric or plan version of another merchant answers 404, and nothing is written.\n\nWith an `externalReference`, a create finds the contract that record already has. When there is one, the response is that contract, with status 200, and nothing is created. Sends of one record are handled one at a time. When two sends arrive together and the second waits too long for the first, it answers 409 `TRANSIENT_CONTENTION`: that is not a completed send, so send it again. A new contract answers 201.\n\nWith `autoApprove.contract: true`, the create needs the `contracts:approve` permission and answers 403 without it. A valid contract is then approved in the same request. When it is not valid, the contract stays a draft and `validation` lists the errors.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContractCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The record already had this contract. Nothing was created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contract"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The contract was created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contract"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The `code` field gives the cause. `CONTRACT_REFERENCE_CUSTOMER_MISMATCH`: the `externalReference` already has a contract for another customer of your merchant, and nothing is written. `TRANSIENT_CONTENTION`: another create of the same record was in progress; send the request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "conflict",
+                  "message": "The record already has a contract for another customer",
+                  "code": "CONTRACT_REFERENCE_CUSTOMER_MISMATCH"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "x-permission": "contracts:write"
+      },
       "get": {
         "tags": [
-          "Subscription Proposals"
+          "Contracts"
         ],
         "summary": "List",
-        "description": "Lists the subscription proposals you can read, newest first. Filter by `status` to list, for example, the proposals waiting for a decision: `pagination.total` then counts them. Pass `merchantId` to list one merchant's proposals. A `merchantId` you cannot read answers 403, not an empty page.",
-        "operationId": "listSubscriptionProposals",
+        "operationId": "listContracts",
+        "description": "Lists the contracts of the merchants you can read, newest first. Pass `merchantId` to list one merchant's contracts: a `merchantId` you cannot read answers 403, not an empty page. Filter by `customerId`, by `status` and by `hasPendingChange`: `true` returns the drafts never approved and the approved contracts with a change that waits for a decision.",
         "parameters": [
           {
             "in": "query",
@@ -9213,15 +9307,15 @@
             "schema": {
               "$ref": "#/components/schemas/OrganizationId"
             },
-            "description": "Return only this merchant's proposals."
+            "description": "Return only this merchant's contracts."
           },
           {
             "in": "query",
-            "name": "subscriptionId",
+            "name": "customerId",
             "schema": {
-              "$ref": "#/components/schemas/SubscriptionId"
+              "$ref": "#/components/schemas/CustomerId"
             },
-            "description": "Return only the proposal whose approval created this subscription. A subscription that no proposal created, or a subscription of a merchant the caller cannot read, gives an empty list. A `merchantId` the caller cannot read is still refused with 403."
+            "description": "Return only this customer's contracts."
           },
           {
             "in": "query",
@@ -9231,10 +9325,18 @@
             "schema": {
               "type": "array",
               "items": {
-                "$ref": "#/components/schemas/SubscriptionProposalStatus"
+                "$ref": "#/components/schemas/ContractStatus"
               }
             },
-            "description": "Return proposals in any of these statuses. Repeat the parameter to pass several, e.g. `?status=pending&status=approved`. Omit it to return every status."
+            "description": "Return contracts in any of these statuses. Repeat the parameter to pass several. Omit it to return every status."
+          },
+          {
+            "in": "query",
+            "name": "hasPendingChange",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "`true`: only contracts that wait for a decision. `false`: only the others."
           },
           {
             "in": "query",
@@ -9245,7 +9347,7 @@
               "maximum": 100,
               "default": 50
             },
-            "description": "Number of proposals to return."
+            "description": "Number of contracts to return."
           },
           {
             "in": "query",
@@ -9255,12 +9357,12 @@
               "minimum": 0,
               "default": 0
             },
-            "description": "Number of proposals to skip."
+            "description": "Number of contracts to skip."
           }
         ],
         "responses": {
           "200": {
-            "description": "Subscription proposals",
+            "description": "Contracts",
             "content": {
               "application/json": {
                 "schema": {
@@ -9273,7 +9375,7 @@
                     "data": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/SubscriptionProposal"
+                        "$ref": "#/components/schemas/Contract"
                       }
                     },
                     "pagination": {
@@ -9297,250 +9399,17 @@
             "$ref": "#/components/responses/InternalServerError"
           }
         },
-        "x-permission": "subscriptionProposals:read"
-      },
-      "post": {
-        "tags": [
-          "Subscription Proposals"
-        ],
-        "summary": "Create",
-        "description": "Creates a pending subscription proposal from the values of a subscription create. The customer must already exist. A plan or customer of another merchant answers 404, as an unknown one does. The values are checked as subscription create checks them, at the moment of the request, but no subscription, invoice or entitlement exists until a person approves the proposal.\n\nWith an `externalReference`, the create first finds the proposal that record already has: its pending or approved proposal, else its most recent rejected one. Sends of one record are handled one at a time. Values are compared after normalization: key order does not count, a field sent with its default equals the field left out, and two forms of one instant, such as `Z` and `+00:00`, are equal.\n\n- None found: a new proposal, 201.\n- Values equal to that proposal's `requested`: the proposal, 200. Nothing is checked. A stored `refusedResync` is cleared, which raises `lockVersion` and changes `hash`; without one, nothing is written.\n- A pending proposal, values changed: the values become the next revision and `requested`. `current` takes each changed field except a field in `amendedFields`, which keeps the person's value, and a field left out returns to its default. The result is checked as an amend is, and answered 200.\n- A pending proposal whose change conflicts with an amendment: 409 `SUBSCRIPTION_PROPOSAL_RESYNC_CONFLICT`, and `current` and `requested` do not change. `details.fields` names each conflicting field. A field conflicts when the client changed it, a person amended it, and the new value differs from `current`. Leaving out a field the previous send set changes it to its default, so leaving out an amended field conflicts too. A change also conflicts when it would leave price fields (`planVersionId`, `overridePrices`, `addPrices`, `removePrices`, `adjustments`) naming another plan's prices, and when it would change `versionPolicy` while `planVersionId` is amended.\n- An approved proposal, values changed: 409 `SUBSCRIPTION_PROPOSAL_ALREADY_APPROVED`, with the subscription's id in `details.subscriptionId`. Changes to an active subscription are not supported yet.\n- A rejected proposal, values changed: a new proposal, 201. The rejected one is unchanged.\n\nA refused send is kept on the proposal as `refusedResync`, so a reviewer sees it. A send that repeats the stored refusal changes nothing.",
-        "operationId": "createSubscriptionProposal",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "planId",
-                  "customerId",
-                  "name",
-                  "startedAt"
-                ],
-                "additionalProperties": false,
-                "properties": {
-                  "autoCharge": {
-                    "type": "boolean",
-                    "description": "Enable automatic charging of invoices using stored payment methods. When true, invoices will be automatically paid using off-session payment. Defaults to false.",
-                    "default": false
-                  },
-                  "taxExempt": {
-                    "type": "boolean",
-                    "description": "When true, forces tax rate to 0%. Use for customers with verified tax-exempt status.",
-                    "default": false
-                  },
-                  "customerId": {
-                    "$ref": "#/components/schemas/CustomerId"
-                  },
-                  "endingAt": {
-                    "type": "string",
-                    "format": "date-time",
-                    "description": "Subscription expiration timestamp in ISO 8601 format. Sample values: '2024-12-31T23:59:59Z', '2025-01-15T10:30:00Z'. Omit for indefinite subscriptions. Must be after startedAt: a value at or before it is rejected with 400."
-                  },
-                  "name": {
-                    "type": "string",
-                    "description": "Subscription identifier combining customer and service details. Sample values: 'TechCorp - LLM API Access', 'Analytics Co - Data Platform Enterprise', 'StartupXYZ - Image Generation Service', 'Enterprise Inc - ML Training Platform'"
-                  },
-                  "planId": {
-                    "$ref": "#/components/schemas/PlanId"
-                  },
-                  "prefundAmount": {
-                    "type": "string",
-                    "deprecated": true,
-                    "description": "Deprecated. This field is ignored and has no effect."
-                  },
-                  "minimumAccountBalance": {
-                    "type": "string",
-                    "deprecated": true,
-                    "description": "Deprecated. This field is ignored and has no effect."
-                  },
-                  "redirectUrls": {
-                    "title": "CreateSubscriptionProposalRedirectUrls",
-                    "type": "object",
-                    "description": "Optional redirect URLs after payment completion or failure. If not provided, uses default platform behavior.",
-                    "properties": {
-                      "onSuccess": {
-                        "type": "string",
-                        "format": "uri",
-                        "description": "Redirect destination after successful payment. Sample values: 'https://app.example.com/success', 'https://dashboard.company.com/welcome', 'https://portal.startup.io/complete'"
-                      },
-                      "onFailure": {
-                        "type": "string",
-                        "format": "uri",
-                        "description": "Redirect destination after failed payment. Sample values: 'https://app.example.com/payment-failed', 'https://dashboard.company.com/retry', 'https://portal.startup.io/error'"
-                      }
-                    }
-                  },
-                  "startedAt": {
-                    "type": "string",
-                    "format": "date-time",
-                    "description": "Subscription activation timestamp in ISO 8601 format. Sample values: '2024-01-15T10:30:00Z', '2024-02-01T00:00:00Z'"
-                  },
-                  "elapsedPeriodBilling": {
-                    "$ref": "#/components/schemas/ElapsedPeriodBilling"
-                  },
-                  "billingAnchor": {
-                    "type": "string",
-                    "format": "date-time",
-                    "description": "A billing anchor for this subscription, in place of the plan's. Any instant, past or future. The subscription's billing anchor is its first recurrence on or after `startedAt`, stepping back or forward by whole billing cadences. Example: on a monthly plan, an anchor of '2027-01-31T00:00:00Z' with a start of '2026-10-10T00:00:00Z' gives '2026-10-31T00:00:00Z'. A create is refused with 400 when the resolved anchor does not line up with the usage period anchor of a feature that credits unused balance. Omit it to use the plan's billing anchor. A repeated create that names an anchor resolving to a different instant than the existing subscription's gets 409."
-                  },
-                  "testClockId": {
-                    "type": "string",
-                    "description": "Test clock identifier for simulating time-based billing scenarios. Sample values: 'tc_abc123xyz', 'tc_789def456'. Restricted to non-production environments (local, dev, sandbox). Must belong to the same merchant organization."
-                  },
-                  "renewalReminderEnabled": {
-                    "type": "boolean",
-                    "nullable": true,
-                    "description": "Override plan setting for renewal reminder emails. When set, this subscription's setting takes precedence over the plan default. Set to true to enable reminders, false to disable, or null/omit to use plan default."
-                  },
-                  "renewalReminderDays": {
-                    "type": "integer",
-                    "nullable": true,
-                    "description": "Override plan setting for number of days before renewal to send the reminder. Only used if renewalReminderEnabled is true (or inherited from plan). Set to null to use plan default.",
-                    "minimum": 1,
-                    "maximum": 30
-                  },
-                  "paymentTermDays": {
-                    "type": "integer",
-                    "description": "Payment term in days (\"Net X\") applied to every invoice the subscription generates: invoice dueAt = invoice issue date + paymentTermDays. Defaults to 0 (\"due on issue\"). Valid on any subscription, whatever its payment method. With a non-zero value Invoice 0's payment session expires at its due date, and sending `sessionExpiryMinutes` with it answers 400 `SESSION_EXPIRY_NOT_ALLOWED_WITH_PAYMENT_TERM`.",
-                    "minimum": 0,
-                    "maximum": 365
-                  },
-                  "sessionExpiryMinutes": {
-                    "type": "number",
-                    "description": "Number of minutes until the payment session expires. Defaults to 240 minutes (4 hours) if not provided. Not accepted with a non-zero `paymentTermDays`: the session then expires at the invoice due date.",
-                    "minimum": 1
-                  },
-                  "versionPolicy": {
-                    "$ref": "#/components/schemas/SubscriptionVersionPolicy"
-                  },
-                  "metadata": {
-                    "$ref": "#/components/schemas/SubscriptionMetadata"
-                  },
-                  "changeReason": {
-                    "$ref": "#/components/schemas/ChangeReason"
-                  },
-                  "changeDescription": {
-                    "type": "string",
-                    "maxLength": 1000,
-                    "description": "A free-text note on why these intervals are changing."
-                  },
-                  "changeMetadata": {
-                    "$ref": "#/components/schemas/IntervalChangeMetadata"
-                  },
-                  "addPrices": {
-                    "type": "array",
-                    "maxItems": 25,
-                    "items": {
-                      "$ref": "#/components/schemas/SubscriptionCreateAddPriceOp"
-                    },
-                    "description": "Catalog prices to bill on this subscription that its plan version does not carry. Each must be owned by the same merchant and use the standard price model."
-                  },
-                  "overridePrices": {
-                    "type": "array",
-                    "maxItems": 25,
-                    "items": {
-                      "$ref": "#/components/schemas/SubscriptionCreateOverridePriceOp"
-                    },
-                    "description": "Rate or quantity overrides for prices the plan version does carry."
-                  },
-                  "removePrices": {
-                    "type": "array",
-                    "maxItems": 25,
-                    "items": {
-                      "$ref": "#/components/schemas/SubscriptionCreateRemovePriceOp"
-                    },
-                    "description": "Plan prices this subscription does not bill."
-                  },
-                  "planVersionId": {
-                    "type": "string",
-                    "description": "A published version of `planId` to pin the proposal to. Only a pinned proposal (`versionPolicy: \"pinned\"`) names a version. One that names none, or `null`, pins the plan's default version, as a change of `planId` without a version does. A floating proposal follows the plan's default version, and one that names a version is refused with 400."
-                  },
-                  "adjustments": {
-                    "type": "array",
-                    "maxItems": 25,
-                    "items": {
-                      "$ref": "#/components/schemas/CreateSubscriptionAdjustmentRequest"
-                    },
-                    "description": "Adjustments the subscription gets when the proposal is approved. Each is checked as subscription adjustment create checks it, against the prices the proposal bills and the other adjustments in this list."
-                  },
-                  "externalReference": {
-                    "$ref": "#/components/schemas/SubscriptionProposalExternalReference"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The proposal the external reference already has, unchanged or re-synced",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubscriptionProposal"
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "Subscription proposal created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubscriptionProposal"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "409": {
-            "description": "A re-sync refused: `SUBSCRIPTION_PROPOSAL_RESYNC_CONFLICT` or `SUBSCRIPTION_PROPOSAL_ALREADY_APPROVED`",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubscriptionProposalConflict"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Another request is changing this record's subscription proposal, or its customer. Retry after the time in the Retry-After header.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalServerError"
-          }
-        },
-        "x-permission": "subscriptionProposals:write"
+        "x-permission": "contracts:read"
       }
     },
-    "/v0/subscriptionProposals/{id}": {
+    "/v0/contracts/{id}": {
       "get": {
         "tags": [
-          "Subscription Proposals"
+          "Contracts"
         ],
         "summary": "Get",
-        "description": "Returns one subscription proposal. Pass `expand=revisions` to add each set of values its client sent, earliest first. A proposal of another merchant answers 404, as an unknown one does.",
-        "operationId": "getSubscriptionProposal",
+        "operationId": "getContract",
+        "description": "Returns the contract in force with its lines: the last approved version, or the draft while nothing is approved yet. When a change waits for approval, `pendingChange` holds it in the same shape, with its own `updatedAt`. A contract of another merchant answers 404, as an unknown one does.",
         "parameters": [
           {
             "in": "path",
@@ -9548,27 +9417,17 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "expand",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "revisions"
-              ]
             },
-            "description": "`revisions` adds the proposal's revisions."
+            "description": "The contract ID."
           }
         ],
         "responses": {
           "200": {
-            "description": "Subscription proposal",
+            "description": "The contract",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SubscriptionProposal"
+                  "$ref": "#/components/schemas/Contract"
                 }
               }
             }
@@ -9589,15 +9448,15 @@
             "$ref": "#/components/responses/InternalServerError"
           }
         },
-        "x-permission": "subscriptionProposals:read"
+        "x-permission": "contracts:read"
       },
       "patch": {
         "tags": [
-          "Subscription Proposals"
+          "Contracts"
         ],
-        "summary": "Amend",
-        "description": "Changes the values of a pending subscription proposal before it is decided. Send only the fields to change. `requested`, the values the source sent, stays as it is, and `current` takes the changes. A field sent with a value other than its `requested` value joins `amendedFields`, a field sent with its `requested` value leaves it, and a field not sent keeps its state. Only a pinned proposal names a version. Its `planVersionId` compares with the version a `pinned` `requested` names, else with the plan's default version; on a proposal the source sent floating, a pinned version is amended.\n\nSet a nullable field to null to clear it: the field leaves `current`, and the default a create applies takes its place. On a pinned proposal, `planVersionId: null`, or a new `planId` without a `planVersionId`, pins the plan's default version. Setting `versionPolicy` to `floating` drops the version: the proposal then follows the plan's default. `elapsedPeriodBilling`, `versionPolicy`, `metadata`, `changeReason` and `changeMetadata` take no null: to reset one, send its default value (`none`, `floating`, `{}`, `unspecified` and `{}`).\n\nThe result is checked as a subscription create checks its values, at the moment of the request, and a request that fails a check changes nothing. A request that changes neither `current` nor `amendedFields` is not checked: it writes nothing and answers the proposal as it is, even when the proposal has become invalid since its last change, for example past the twelve-month limit of `per_period`. A plan or plan version that no longer exists still answers 404. A proposal that is no longer pending answers 409 with the code `SUBSCRIPTION_PROPOSAL_NOT_PENDING`. With `basedOnHash`, a proposal whose `hash` changed since it was read answers 409 `SUBSCRIPTION_PROPOSAL_CHANGED`, after the pending check, so two reviewers cannot overwrite each other's amends. A proposal of another merchant answers 404, as an unknown one does.",
-        "operationId": "updateSubscriptionProposal",
+        "summary": "Update",
+        "operationId": "updateContract",
+        "description": "Edits the draft while the contract was never approved. Once it is approved, the first PATCH opens a pending change as a copy of the version in force with the fields sent applied, and later PATCHes edit that change. The version in force does not change until the pending change is approved.\n\nSend `basedOnUpdatedAt` with the `updatedAt` you read, to edit a draft or a pending change. Without it, a contract that has one answers 409 `CONTRACT_PENDING_CHANGE_EXISTS`. A draft that changed since you read it answers 409 `CONTRACT_CHANGED`. A rejected contract answers 409 `CONTRACT_NOT_PENDING`.\n\nWhen you send `lines`, they are the complete set. A line you leave out is removed. Without `lines`, the lines stay as they are. The customer and the currency cannot change: send the same value or leave them out, else the response is 400 `CONTRACT_FIELD_FIXED`.\n\nWhen the draft or the pending change, with this PATCH applied, has `autoApprove.contract: true`, the PATCH needs the `contracts:approve` permission and answers 403 without it. This is so even when the body does not send `autoApprove`, for example a rename of a contract that already auto-approves. Such a PATCH approves a draft in the same request when its content is valid. When it is not valid, the draft stays waiting and `validation` lists the errors. A pending change to an approved contract stays waiting, and `validation` lists `CONTRACT_RETILE_NOT_AVAILABLE`.",
         "parameters": [
           {
             "in": "path",
@@ -9605,7 +9464,8 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The contract ID."
           }
         ],
         "requestBody": {
@@ -9613,191 +9473,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "autoCharge": {
-                    "type": "boolean",
-                    "nullable": true,
-                    "description": "Enable automatic charging of invoices using stored payment methods. When true, invoices will be automatically paid using off-session payment. Defaults to false."
-                  },
-                  "taxExempt": {
-                    "type": "boolean",
-                    "nullable": true,
-                    "description": "When true, forces tax rate to 0%. Use for customers with verified tax-exempt status."
-                  },
-                  "customerId": {
-                    "$ref": "#/components/schemas/CustomerId"
-                  },
-                  "endingAt": {
-                    "type": "string",
-                    "nullable": true,
-                    "format": "date-time",
-                    "description": "Subscription expiration timestamp in ISO 8601 format. Sample values: '2024-12-31T23:59:59Z', '2025-01-15T10:30:00Z'. Omit for indefinite subscriptions. Must be after startedAt: a value at or before it is rejected with 400."
-                  },
-                  "name": {
-                    "type": "string",
-                    "description": "Subscription identifier combining customer and service details. Sample values: 'TechCorp - LLM API Access', 'Analytics Co - Data Platform Enterprise', 'StartupXYZ - Image Generation Service', 'Enterprise Inc - ML Training Platform'"
-                  },
-                  "planId": {
-                    "$ref": "#/components/schemas/PlanId"
-                  },
-                  "prefundAmount": {
-                    "type": "string",
-                    "nullable": true,
-                    "deprecated": true,
-                    "description": "Deprecated. This field is ignored and has no effect."
-                  },
-                  "minimumAccountBalance": {
-                    "type": "string",
-                    "nullable": true,
-                    "deprecated": true,
-                    "description": "Deprecated. This field is ignored and has no effect."
-                  },
-                  "redirectUrls": {
-                    "title": "UpdateSubscriptionProposalRedirectUrls",
-                    "type": "object",
-                    "nullable": true,
-                    "description": "Optional redirect URLs after payment completion or failure. If not provided, uses default platform behavior.",
-                    "properties": {
-                      "onSuccess": {
-                        "type": "string",
-                        "format": "uri",
-                        "description": "Redirect destination after successful payment. Sample values: 'https://app.example.com/success', 'https://dashboard.company.com/welcome', 'https://portal.startup.io/complete'"
-                      },
-                      "onFailure": {
-                        "type": "string",
-                        "format": "uri",
-                        "description": "Redirect destination after failed payment. Sample values: 'https://app.example.com/payment-failed', 'https://dashboard.company.com/retry', 'https://portal.startup.io/error'"
-                      }
-                    }
-                  },
-                  "startedAt": {
-                    "type": "string",
-                    "format": "date-time",
-                    "description": "Subscription activation timestamp in ISO 8601 format. Sample values: '2024-01-15T10:30:00Z', '2024-02-01T00:00:00Z'"
-                  },
-                  "elapsedPeriodBilling": {
-                    "title": "UpdateSubscriptionProposalElapsedPeriodBilling",
-                    "type": "string",
-                    "enum": [
-                      "none",
-                      "per_period"
-                    ],
-                    "description": "Whether a backdated start bills its elapsed periods. A start is backdated when `startedAt` is more than 24 hours before the subscription is created. `none` bills only charges that fall due from the moment of creation, for a customer whose earlier periods another system already billed. `per_period` bills every charge that fell due from `startedAt`, on one first invoice; it refuses a `startedAt` more than 12 months back, with the code `PER_PERIOD_LOOKBACK_EXCEEDED`. Has no effect on a start that is not backdated. Defaults to `none`."
-                  },
-                  "billingAnchor": {
-                    "type": "string",
-                    "nullable": true,
-                    "format": "date-time",
-                    "description": "A billing anchor for this subscription, in place of the plan's. Any instant, past or future. The subscription's billing anchor is its first recurrence on or after `startedAt`, stepping back or forward by whole billing cadences. Example: on a monthly plan, an anchor of '2027-01-31T00:00:00Z' with a start of '2026-10-10T00:00:00Z' gives '2026-10-31T00:00:00Z'. A create is refused with 400 when the resolved anchor does not line up with the usage period anchor of a feature that credits unused balance. Omit it to use the plan's billing anchor. A repeated create that names an anchor resolving to a different instant than the existing subscription's gets 409."
-                  },
-                  "testClockId": {
-                    "type": "string",
-                    "nullable": true,
-                    "description": "Test clock identifier for simulating time-based billing scenarios. Sample values: 'tc_abc123xyz', 'tc_789def456'. Restricted to non-production environments (local, dev, sandbox). Must belong to the same merchant organization."
-                  },
-                  "renewalReminderEnabled": {
-                    "type": "boolean",
-                    "nullable": true,
-                    "description": "Override plan setting for renewal reminder emails. When set, this subscription's setting takes precedence over the plan default. Set to true to enable reminders, false to disable, or null/omit to use plan default."
-                  },
-                  "renewalReminderDays": {
-                    "type": "integer",
-                    "nullable": true,
-                    "description": "Override plan setting for number of days before renewal to send the reminder. Only used if renewalReminderEnabled is true (or inherited from plan). Set to null to use plan default.",
-                    "minimum": 1,
-                    "maximum": 30
-                  },
-                  "paymentTermDays": {
-                    "type": "integer",
-                    "nullable": true,
-                    "description": "Payment term in days (\"Net X\") applied to every invoice the subscription generates: invoice dueAt = invoice issue date + paymentTermDays. Defaults to 0 (\"due on issue\"). Valid on any subscription, whatever its payment method. With a non-zero value Invoice 0's payment session expires at its due date, and sending `sessionExpiryMinutes` with it answers 400 `SESSION_EXPIRY_NOT_ALLOWED_WITH_PAYMENT_TERM`.",
-                    "minimum": 0,
-                    "maximum": 365
-                  },
-                  "sessionExpiryMinutes": {
-                    "type": "number",
-                    "nullable": true,
-                    "description": "Number of minutes until the payment session expires. Defaults to 240 minutes (4 hours) if not provided. Not accepted with a non-zero `paymentTermDays`: the session then expires at the invoice due date.",
-                    "minimum": 1
-                  },
-                  "versionPolicy": {
-                    "$ref": "#/components/schemas/SubscriptionVersionPolicy"
-                  },
-                  "metadata": {
-                    "$ref": "#/components/schemas/SubscriptionMetadata"
-                  },
-                  "changeReason": {
-                    "$ref": "#/components/schemas/ChangeReason"
-                  },
-                  "changeDescription": {
-                    "type": "string",
-                    "nullable": true,
-                    "maxLength": 1000,
-                    "description": "A free-text note on why these intervals are changing."
-                  },
-                  "changeMetadata": {
-                    "$ref": "#/components/schemas/IntervalChangeMetadata"
-                  },
-                  "addPrices": {
-                    "type": "array",
-                    "nullable": true,
-                    "maxItems": 25,
-                    "items": {
-                      "$ref": "#/components/schemas/SubscriptionCreateAddPriceOp"
-                    },
-                    "description": "Catalog prices to bill on this subscription that its plan version does not carry. Each must be owned by the same merchant and use the standard price model."
-                  },
-                  "overridePrices": {
-                    "type": "array",
-                    "nullable": true,
-                    "maxItems": 25,
-                    "items": {
-                      "$ref": "#/components/schemas/SubscriptionCreateOverridePriceOp"
-                    },
-                    "description": "Rate or quantity overrides for prices the plan version does carry."
-                  },
-                  "removePrices": {
-                    "type": "array",
-                    "nullable": true,
-                    "maxItems": 25,
-                    "items": {
-                      "$ref": "#/components/schemas/SubscriptionCreateRemovePriceOp"
-                    },
-                    "description": "Plan prices this subscription does not bill."
-                  },
-                  "planVersionId": {
-                    "type": "string",
-                    "nullable": true,
-                    "description": "A published version of `planId` to pin the proposal to. Only a pinned proposal (`versionPolicy: \"pinned\"`) names a version. One that names none, or `null`, pins the plan's default version, as a change of `planId` without a version does. A floating proposal follows the plan's default version, and one that names a version is refused with 400."
-                  },
-                  "adjustments": {
-                    "type": "array",
-                    "nullable": true,
-                    "maxItems": 25,
-                    "items": {
-                      "$ref": "#/components/schemas/CreateSubscriptionAdjustmentRequest"
-                    },
-                    "description": "Adjustments the subscription gets when the proposal is approved. Each is checked as subscription adjustment create checks it, against the prices the proposal bills and the other adjustments in this list."
-                  },
-                  "basedOnHash": {
-                    "type": "string",
-                    "pattern": "^[0-9a-f]{64}$",
-                    "description": "The proposal's `hash` as the person read it. When sent and the proposal has changed since, the amend is refused with 409 `SUBSCRIPTION_PROPOSAL_CHANGED` and nothing is written: read the proposal again and amend what it holds now. Leave it out to amend whatever the proposal holds."
-                  }
-                }
+                "$ref": "#/components/schemas/ContractUpdate"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Subscription proposal amended",
+            "description": "The contract, with its pending change when the PATCH opened or edited one",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SubscriptionProposal"
+                  "$ref": "#/components/schemas/Contract"
                 }
               }
             }
@@ -9815,40 +9502,23 @@
             "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "The proposal is decided (`SUBSCRIPTION_PROPOSAL_NOT_PENDING`) or changed since `basedOnHash` was read (`SUBSCRIPTION_PROPOSAL_CHANGED`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubscriptionProposalConflict"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Another change is in progress on this subscription proposal. Retry after the time in the Retry-After header.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Conflict"
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
           }
         },
-        "x-permission": "subscriptionProposals:write"
+        "x-permission": "contracts:write"
       }
     },
-    "/v0/subscriptionProposals/{id}/decision": {
+    "/v0/contracts/{id}/decision": {
       "post": {
         "tags": [
-          "Subscription Proposals"
+          "Contracts"
         ],
         "summary": "Approve or reject",
-        "description": "Approves or rejects a pending subscription proposal. The body is flat like `PATCH /v0/approvals/{id}`'s, but takes the verbs `approve` and `reject`, a `reason` from a fixed list with optional `text`, and no `cancelled`. Needs the `subscriptionProposals:approve` permission, whoever created the proposal. Send the proposal's `hash` as `basedOnHash`. `approve` creates the subscription that `POST /v0/subscriptions` would create from the proposal's values at the moment of approval, read from the proposal's test clock when it has one, on its pinned version or, for a floating proposal, on the plan's default at that moment. The proposal becomes `approved` with the new `subscriptionId` in the same transaction. The answer comes once the first invoice is raised, as subscription create's does; read the subscription, with its payment state, from `GET /v0/subscriptions/{id}`. An approval takes no `reason` or `text`. An `approve` of an `approved` proposal whose `strandedAt` is set resumes the subscription its approval left waiting for its first invoice, and answers `SUBSCRIPTION_PROPOSAL_CHANGED` when another approve claimed it after this one read it. `reject` records the reason, the text, who decided and when. The proposal becomes `rejected`, which is final. No subscription is created. 409 carries a `code`: `SUBSCRIPTION_PROPOSAL_NOT_PENDING` for a proposal that is not `pending`; `SUBSCRIPTION_PROPOSAL_CHANGED` when its `hash` changed since it was read, by an amend or a new default of a floating proposal's plan, or when it changed while the approval ran, with `details` `{ field: 'lockVersion', expected, actual }`; `SUBSCRIPTION_PROPOSAL_INVALID` when approving finds the proposal fails a check subscription create makes, with `details.code` the failed check's own code and `details.details` its details, each only when the check has one; `SUBSCRIPTION_PROPOSAL_DUPLICATE` when the customer already has a live subscription for the plan's product; `SUBSCRIPTION_PROPOSAL_ALREADY_APPROVED` when that subscription is the one a concurrent approval of this proposal created. Both put the subscription's id in `details.subscriptionId`. On any 409 the proposal is left as it is, except that an `approve` of a proposal whose `strandedAt` is set, when its subscription is no longer waiting for its first invoice, clears `strandedAt` and answers `SUBSCRIPTION_PROPOSAL_NOT_PENDING`. A plan, plan version or customer that no longer exists answers 404. A pending proposal blocks deleting its plan and its customer, so this happens only when a delete runs at the same time. A proposal of another merchant answers 404, as an unknown one does.",
-        "operationId": "decideSubscriptionProposal",
+        "description": "Approves or rejects the draft of a contract that was never approved, or the change that waits beside an approved contract. Needs the `contracts:approve` permission, whoever wrote the contract. Send the `updatedAt` of the version you read as `basedOnUpdatedAt`.\n\n`approve` writes every line item of the whole term in one transaction, and the contract becomes the version in force with the approver and the time recorded. The approval time is read from the customer's test clock when it has one. Approving a change to a contract that is already approved is not available yet and answers 409 `CONTRACT_RETILE_NOT_AVAILABLE`. `reject` ends a draft as `rejected`, or discards a pending change and leaves the version in force as it was.\n\n409 carries a `code`. `CONTRACT_NOT_PENDING`: nothing waits for a decision, because the contract was decided or rejected. `CONTRACT_CHANGED`: the version changed after you read it. `CONTRACT_INVALID`: the content has validation errors, listed in `details.errors`. Each 409 leaves the contract as it was.",
+        "operationId": "decideContract",
         "parameters": [
           {
             "in": "path",
@@ -9857,7 +9527,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "The subscription proposal ID"
+            "description": "The contract ID."
           }
         ],
         "requestBody": {
@@ -9865,18 +9535,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SubscriptionProposalDecision"
+                "$ref": "#/components/schemas/ContractDecision"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "The decided subscription proposal",
+            "description": "The decided contract",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SubscriptionProposal"
+                  "$ref": "#/components/schemas/Contract"
                 }
               }
             }
@@ -9894,44 +9564,23 @@
             "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "The decision is refused: `SUBSCRIPTION_PROPOSAL_NOT_PENDING`, `SUBSCRIPTION_PROPOSAL_CHANGED`, `SUBSCRIPTION_PROPOSAL_INVALID`, `SUBSCRIPTION_PROPOSAL_DUPLICATE` or `SUBSCRIPTION_PROPOSAL_ALREADY_APPROVED`",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubscriptionProposalConflict"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Another change is in progress on this subscription proposal. Retry after the time in the Retry-After header.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Conflict"
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
           }
         },
-        "x-permission": "subscriptionProposals:approve"
+        "x-permission": "contracts:approve"
       }
     },
-    "/v0/subscriptionProposals/{id}/projected": {
+    "/v0/contracts/{id}/projected": {
       "get": {
         "tags": [
-          "Subscription Proposals"
+          "Contracts"
         ],
-        "summary": "List projected",
-        "description": "Returns the invoices that approving this pending subscription proposal now would raise, as a list of `Invoice` in the envelope `GET /v2/invoices/projected` answers. It is not that endpoint: it takes no `from` or `to`, and it prices an elapsed metered period as described below. Today `data` holds the first invoice only, with the lines and amounts approve would bill at the moment of this read, and it is empty when approving now would raise no invoice. `pagination.total` says whether anything is owed: 1 when it is and 0 when it is not, whatever the offset. Nothing is stored, and the content is as of this read: the clock, the plan, its prices and the customer can change it before approval. The tax and the total are estimates from stored tax rates, not the tax provider's calculation. Grant discounts are not applied. A metered period that has already elapsed shows at zero usage, or at a minimum quantity in force for that period. `subscriptionId` holds the proposal id, because no subscription exists yet, so `GET /v0/subscriptions/{id}` answers 404 for it. The invoice has status `PROJECTED` and an id that is the same on every read, but `GET /v2/invoices/{id}` answers 404 for it. Needs the `subscriptionProposals:read` permission. The preview refuses what approve would refuse, with approve's answer. A plan, plan version or customer that no longer exists answers 404. A pending proposal blocks deleting its plan and its customer, so this happens only when a delete runs at the same time. A proposal of another merchant answers 404, as an unknown one does. 409 carries a `code`: `SUBSCRIPTION_PROPOSAL_NOT_PENDING` for a proposal that is not `pending`; `SUBSCRIPTION_PROPOSAL_INVALID` when the proposal fails a check subscription create makes, with `details.code` the failed check's own code and `details.details` its details, each only when the check has one; `SUBSCRIPTION_PROPOSAL_DUPLICATE` when the customer already has a live subscription for the plan's product, with its id in `details.subscriptionId`.",
-        "operationId": "listSubscriptionProposalProjectedInvoices",
-        "x-rate-limit": {
-          "max": 60,
-          "timeWindow": "1 minute"
-        },
+        "summary": "Projected invoices",
+        "operationId": "getContractProjected",
+        "description": "Returns the invoices the contract would produce, grouped as the invoice collector groups them, and writes nothing. It reads the pending change when one waits for approval and the contract in force otherwise. From a line's next billing moment a pending change shows its new amounts; before it, the amounts of the contract in force. An invoice is one customer, currency, `autoCharge`, `bankTransferOnly`, `autoApprove.invoices`, invoice date and charge date, so a renewal invoiced early is apart from usage charged on the same day. The dates read on the customer's clock: an invoice date that has passed is shown as now. A metered line shows its rate in `unitPrice` and has no `quantity` or `subtotal` until the usage is measured. `paymentTermDays` is the larger of the customer's term (else the merchant's) and the days from the invoice date to the charge date. A rejected contract has no invoices. A draft with content no invoice can be generated from answers 400 `CONTRACT_LINE_NOT_PROJECTABLE`.",
         "parameters": [
           {
             "in": "path",
@@ -9940,60 +9589,52 @@
             "schema": {
               "type": "string"
             },
-            "description": "The subscription proposal ID"
+            "description": "The contract ID."
           },
           {
             "in": "query",
             "name": "limit",
             "schema": {
               "type": "integer",
-              "default": 10,
               "minimum": 1,
-              "maximum": 100
+              "maximum": 100,
+              "default": 50
             },
-            "description": "Maximum number of invoices to return"
+            "description": "Number of invoices to return."
           },
           {
             "in": "query",
             "name": "offset",
             "schema": {
               "type": "integer",
-              "default": 0,
               "minimum": 0,
-              "maximum": 10000
+              "default": 0
             },
-            "description": "Number of invoices to skip for pagination"
+            "description": "Number of invoices to skip."
           }
         ],
         "responses": {
           "200": {
-            "description": "The invoices approving the proposal now would raise, earliest first",
+            "description": "The projected invoices, earliest first",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination"
+                  ],
                   "properties": {
-                    "object": {
-                      "type": "string",
-                      "enum": [
-                        "list"
-                      ]
-                    },
                     "data": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/Invoice"
+                        "$ref": "#/components/schemas/ContractProjectedInvoice"
                       }
                     },
                     "pagination": {
                       "$ref": "#/components/schemas/OffsetPagination"
                     }
-                  },
-                  "required": [
-                    "object",
-                    "data",
-                    "pagination"
-                  ]
+                  }
                 }
               }
             }
@@ -10010,31 +9651,11 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
-          "409": {
-            "description": "Approve would refuse: `SUBSCRIPTION_PROPOSAL_NOT_PENDING`, `SUBSCRIPTION_PROPOSAL_INVALID` or `SUBSCRIPTION_PROPOSAL_DUPLICATE`",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubscriptionProposalConflict"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests. The allowance of the merchant for this operation is spent. Wait for the number of seconds in the retry-after header. Then send the request again.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
           }
         },
-        "x-permission": "subscriptionProposals:read"
+        "x-permission": "contracts:read"
       }
     },
     "/v0/users/{id}": {
@@ -10255,7 +9876,7 @@
                 "ready"
               ]
             },
-            "description": "Filter for invoices ready for processing (platform only)"
+            "description": "Filter for invoices ready for processing (platform only). Lists subscription invoices only: invoices that belong to a customer are not processed this way yet."
           },
           {
             "in": "query",
@@ -10530,7 +10151,7 @@
           "Invoices V2"
         ],
         "summary": "Create Manual Line Item",
-        "description": "Create a manual line item for a billing v1 subscription. Manual line items are ad-hoc charges or credits that flow through the same collection pipeline as auto-generated items. Exactly one of subscriptionId or invoiceId must be provided.",
+        "description": "Create a manual line item: an ad-hoc charge or credit that flows through the same collection pipeline as generated items. Exactly one of subscriptionId, contractLineId, customerId or invoiceId must be provided. A line with contractLineId belongs to that line of an approved contract, at the version in force, and is in the contract's currency; it is refused with 404 when no contract of yours holds the line, and with 409 when the contract was never approved or the version in force no longer has the line. Two lines may share one contract line and periodStart. A line with customerId alone belongs to the customer only: it is collected at its invoiceAt onto an invoice of the customer, one per currency, which stops at DRAFT for approval and is not charged automatically.",
         "operationId": "createLineItem",
         "x-rate-limit": {
           "max": 60,
@@ -10591,7 +10212,19 @@
             "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "$ref": "#/components/responses/Conflict"
+            "description": "The `code` field gives the cause when one applies. `TRANSIENT_CONTENTION`: another approval or collection holds the billing lock of the customer; nothing is written, so send the request again with the same `idempotencyKey`. Every other 409 is final and a retry gets the same answer: the contract was never approved or its version in force no longer has the line, the invoice is not ACTIVE or CLOSING, or the `idempotencyKey` was already used with different parameters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "conflict",
+                  "message": "This customer is being billed by another request; please retry.",
+                  "code": "TRANSIENT_CONTENTION"
+                }
+              }
+            }
           },
           "422": {
             "$ref": "#/components/responses/UnprocessableEntity"
@@ -11310,7 +10943,7 @@
           "Invoices V2"
         ],
         "summary": "Retry Payment",
-        "description": "Charge the customer's saved payment method again for an unpaid invoice.\n\nThe invoice must be in status `ISSUED` or `PAYMENT_FAILED`, auto-charge must be on for its subscription, and the invoice must have a payment session. If not, the response is 400.\n\nThe response status tells you the result. Only 200 means that the charge succeeded. Every other response from this operation that has a `retry_payment_result` body has `success: false`, and `error.code` gives the reason:\n\n| Status | `error.code` | Meaning |\n| --- | --- | --- |\n| 200 | — | The charge succeeded, the provider had already collected it, or no amount is unpaid. |\n| 202 | `processing` | The provider accepted the charge. It settles later (for example, a bank debit). |\n| 402 | a decline code, for example `card_declined`, `insufficient_funds`, `do_not_honor`, `authentication_required` | The provider declined the payment method. |\n| 409 | `concurrent_attempt` | Another payment attempt for this invoice is in progress. |\n| 409 | `PAYMENT_SESSION_EXPIRED` | The payment link expired (after 30 days). Create a new link with `POST /v2/invoices/{id}/payment` and `method: hosted_link`, then retry. If the customer also has no usable saved payment method, the response is 422 instead. |\n| 409 | another value, or no `code` | The payment session cannot be charged in its current state (for example `session_unusable`, `non_confirmable`, `PAYMENT_PROCESSING`, `PAYMENT_ALREADY_COMPLETED`). Read `error.message` for the cause. |\n| 422 | `no_payment_method` | The customer has no usable saved payment method. Send a payment link instead. |\n| 502 | `provider_unavailable` or none | The payment provider did not answer, or the provider failed the charge for a reason that is not known. Retry later. |\n\nA 500 response has the standard error body, not `retry_payment_result`. It is an internal error, and a retry does not fix it.\n\nAn invoice that does not exist returns 404, the same as an invoice of another merchant.\n\nThis operation is rate limited to one call each minute for each invoice.",
+        "description": "Charge the customer's saved payment method again for an unpaid invoice.\n\nThe invoice must be in status `ISSUED` or `PAYMENT_FAILED`, auto-charge must be on for its subscription (an invoice that belongs to a customer is never auto-charged), and the invoice must have a payment session. If not, the response is 400.\n\nThe response status tells you the result. Only 200 means that the charge succeeded. Every other response from this operation that has a `retry_payment_result` body has `success: false`, and `error.code` gives the reason:\n\n| Status | `error.code` | Meaning |\n| --- | --- | --- |\n| 200 | — | The charge succeeded, the provider had already collected it, or no amount is unpaid. |\n| 202 | `processing` | The provider accepted the charge. It settles later (for example, a bank debit). |\n| 402 | a decline code, for example `card_declined`, `insufficient_funds`, `do_not_honor`, `authentication_required` | The provider declined the payment method. |\n| 409 | `concurrent_attempt` | Another payment attempt for this invoice is in progress. |\n| 409 | `PAYMENT_SESSION_EXPIRED` | The payment link expired (after 30 days). Create a new link with `POST /v2/invoices/{id}/payment` and `method: hosted_link`, then retry. If the customer also has no usable saved payment method, the response is 422 instead. |\n| 409 | another value, or no `code` | The payment session cannot be charged in its current state (for example `session_unusable`, `non_confirmable`, `PAYMENT_PROCESSING`, `PAYMENT_ALREADY_COMPLETED`). Read `error.message` for the cause. |\n| 422 | `no_payment_method` | The customer has no usable saved payment method. Send a payment link instead. |\n| 502 | `provider_unavailable` or none | The payment provider did not answer, or the provider failed the charge for a reason that is not known. Retry later. |\n\nA 500 response has the standard error body, not `retry_payment_result`. It is an internal error, and a retry does not fix it.\n\nAn invoice that does not exist returns 404, the same as an invoice of another merchant.\n\nThis operation is rate limited to one call each minute for each invoice.",
         "operationId": "retryInvoicePayment",
         "x-rate-limit": {
           "max": 1,
@@ -12888,7 +12521,7 @@
             "name": "groupBy",
             "in": "query",
             "required": false,
-            "description": "Group invoice data by dimension. Allowed values: 'plan' (max 5 groups, top 4 + 'other' when exceeding), 'customer' (max 25 groups, top 24 + 'other' when exceeding, sorted by revenue descending), both in one currency like an ungrouped read, 'currency' (one entry per currency, primary currency first then alphabetical). Note: groupBy values are mutually exclusive — combining them returns a 400 error. When groupBy=currency is active, top-level netRevenue, invoices, and payments fields are omitted; currencyBreakdown is the sole data source.",
+            "description": "Group invoice data by dimension. Allowed values: 'plan' (max 5 groups, top 4 + 'other' when exceeding; invoices with no subscription form one 'none' group labelled 'No plan'), 'customer' (max 25 groups, top 24 + 'other' when exceeding, sorted by revenue descending), both in one currency like an ungrouped read, 'currency' (one entry per currency, primary currency first then alphabetical). Note: groupBy values are mutually exclusive — combining them returns a 400 error. When groupBy=currency is active, top-level netRevenue, invoices, and payments fields are omitted; currencyBreakdown is the sole data source.",
             "schema": {
               "type": "string",
               "enum": [
@@ -12902,7 +12535,7 @@
             "name": "periodBasis",
             "in": "query",
             "required": false,
-            "description": "Which date places revenue inside the window. 'issued' (default) counts whole invoices by their issue date, the basis revenue is recognised on. 'billingPeriod' counts invoice lines by the start of the period each line bills, so a window covering one billing period returns that period's charges, whichever invoices carry them: this month's advance fee and this month's arrears usage. Paid, outstanding and written-off follow each line's invoice; a refund splits across its invoice's lines by subtotal; payments not tied to an invoice are excluded because they bill no period.",
+            "description": "Which date places revenue inside the window. 'issued' (default) counts whole invoices by their issue date, the basis revenue is recognised on. 'billingPeriod' counts invoice lines by the start of the period each line bills, so a window covering one billing period returns that period's charges, whichever invoices carry them: this month's advance fee and this month's arrears usage. Paid, outstanding and written-off follow each line's invoice, and the part of an unpaid invoice that the connected accounting system shows paid splits across its lines by line total including tax; a refund splits across its invoice's lines by subtotal; payments not tied to an invoice are excluded because they bill no period.",
             "schema": {
               "type": "string",
               "enum": [
@@ -12945,7 +12578,7 @@
       "get": {
         "operationId": "getRevenueAccounts",
         "summary": "List customer accounts",
-        "description": "Returns each customer's account as at today, one row per customer and currency, with a total per currency. Every figure covers all dates: there is no date window.\n\n`outstanding` is what customers owe: every invoice with status `ISSUED` or `PAYMENT_FAILED`, at the amount due printed on the invoice (subtotal and tax, each rounded to the currency's minor unit), so it is gross of tax. Revenue (`GET /v0/revenue`) is net of tax. `outstanding` splits into `awaitingPayment` (status `ISSUED`) and `paymentFailed` (status `PAYMENT_FAILED`, collection has ended); the two always add up to it, in count and amount. A credit invoice (a negative amount due) nets against what is owed and is counted in no `count`; nor is an invoice whose amount due rounds to zero. A customer with nothing counted and nothing owed has no row.\n\nAmounts are grouped by currency and never combined or converted. `totals` covers every row in the filter, not only the returned page, so the rows on one page add up to `totals` only when the page holds every row. Pages fetched in separate requests are separate reads.",
+        "description": "Returns each customer's account as at today, one row per customer and currency, with a total per currency. Every figure covers all dates: there is no date window.\n\n`outstanding` is what customers owe: every invoice with status `ISSUED` or `PAYMENT_FAILED`, at the amount due printed on the invoice (subtotal and tax, each rounded to the currency's minor unit) less what the connected accounting system shows paid on it, so it is gross of tax. Revenue (`GET /v0/revenue`) is net of tax. `outstanding` splits into `awaitingPayment` (status `ISSUED`) and `paymentFailed` (status `PAYMENT_FAILED`, collection has ended); the two always add up to it, in count and amount. A credit invoice (a negative amount due) nets against what is owed and is counted in no `count`; nor is an invoice whose printed amount due rounds to zero. Counts read the printed amount due, so an invoice the accounting system shows paid in full is still counted until its status changes. A customer with nothing counted and nothing owed has no row.\n\nAmounts are grouped by currency and never combined or converted. `totals` covers every row in the filter, not only the returned page, so the rows on one page add up to `totals` only when the page holds every row. Pages fetched in separate requests are separate reads.",
         "tags": [
           "Revenue"
         ],
@@ -13566,7 +13199,7 @@
           "Test Clocks"
         ],
         "summary": "Delete",
-        "description": "Soft deletes a test clock. The clock will be marked as deleted but not removed from the database.",
+        "description": "Soft deletes a test clock. The clock will be marked as deleted but not removed from the database. Customers that carry the clock are detached from it.",
         "operationId": "deleteTestClock",
         "parameters": [
           {
@@ -14335,6 +13968,66 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The item cannot be archived because a live contract uses it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "requestId": {
+                      "$ref": "#/components/schemas/RequestId"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "description": "ITEM_IN_LIVE_CONTRACT when a live contract's line uses the item."
+                    },
+                    "details": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "description": "ITEM_IN_LIVE_CONTRACT when a live contract's line uses the item."
+                        },
+                        "itemId": {
+                          "type": "string"
+                        },
+                        "count": {
+                          "type": "integer",
+                          "description": "How many live contracts use the item."
+                        },
+                        "contracts": {
+                          "type": "array",
+                          "description": "Up to five of the live contracts that use the item.",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "scheduled",
+                                  "active"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
@@ -15639,6 +15332,16 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "409": {
+            "description": "Xero is connected and disconnected through the Xero sign-in, not this route (`XERO_SIGN_IN_ONLY`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
           }
@@ -15731,6 +15434,16 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Xero is connected and disconnected through the Xero sign-in, not this route (`XERO_SIGN_IN_ONLY`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
@@ -16631,6 +16344,7 @@
           "subscriptions:read",
           "subscriptionAdjustments:read",
           "subscriptionProposals:read",
+          "contracts:read",
           "discounts:read",
           "grants:read",
           "entitlements:read",
@@ -16678,6 +16392,7 @@
           "subscriptions:write",
           "subscriptionAdjustments:write",
           "subscriptionProposals:write",
+          "contracts:write",
           "discounts:write",
           "grants:write",
           "entitlements:write",
@@ -16721,7 +16436,8 @@
           "subscriptions:taxExempt",
           "subscriptions:autoApprove",
           "organization:resetData",
-          "subscriptionProposals:approve"
+          "subscriptionProposals:approve",
+          "contracts:approve"
         ]
       },
       "MeCredential": {
@@ -17254,6 +16970,16 @@
             "type": "string",
             "maxLength": 255,
             "description": "Merchant-defined identifier for this customer in their own system."
+          },
+          "paymentTermDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365,
+            "description": "Payment term in days of this customer's invoices that belong to the customer rather than to a subscription, and of subscriptions started for it without their own term. Absent when the customer takes the merchant's `defaultPaymentTermDays`."
+          },
+          "testClockId": {
+            "type": "string",
+            "description": "The test clock of this customer's contract billing. Applies to contracts only: a subscription keeps its own test clock."
           },
           "taxRates": {
             "$ref": "#/components/schemas/TaxRates"
@@ -19443,6 +19169,53 @@
           }
         }
       },
+      "CreditPoolBalance": {
+        "type": "object",
+        "description": "What a pool holds as of `asOf`, in credits. `committed` is funding minus the credits drawn by issued invoices and the credits of grants that ended. `estimate` is the cost to date of the periods not yet issued. `balance` is `committed` minus `estimate` minus what ended grants would still lose to those periods: what the pool can still fund.",
+        "required": [
+          "asOf",
+          "committed",
+          "estimate",
+          "balance"
+        ],
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The instant the balance was read: the pool's test clock when its subscriptions run on one, else now."
+          },
+          "committed": {
+            "type": "number",
+            "description": "Credits left after every issued draw."
+          },
+          "estimate": {
+            "type": "number",
+            "description": "Credits the unissued periods have used so far."
+          },
+          "balance": {
+            "type": "number",
+            "description": "What the pool can still fund. It is negative when usage outruns the pool."
+          }
+        }
+      },
+      "CreditPoolWithBalance": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CreditPool"
+          },
+          {
+            "type": "object",
+            "required": [
+              "balance"
+            ],
+            "properties": {
+              "balance": {
+                "$ref": "#/components/schemas/CreditPoolBalance"
+              }
+            }
+          }
+        ]
+      },
       "CreditPoolGrantStatus": {
         "type": "string",
         "enum": [
@@ -19542,11 +19315,11 @@
           },
           "remainingBalance": {
             "type": "number",
-            "description": "Credits left on the grant now. Computed at read time. 0 unless the grant is active."
+            "description": "Committed credits left on the grant: `grantedToDate` less `consumed`. It leaves out usage that is not invoiced yet, so it can be more than the customer can spend; read `balance` on `GET /v0/creditPools/{id}` for that. 0 unless the grant is active."
           },
           "consumed": {
             "type": "number",
-            "description": "Credits drawn from the grant so far."
+            "description": "Credits that issued invoices drew from the grant, less any that a cancel returned. Usage that is not invoiced yet is not counted; read `balance` on `GET /v0/creditPools/{id}` for what the customer can spend."
           },
           "grantedToDate": {
             "type": "number",
@@ -19664,6 +19437,54 @@
           }
         }
       },
+      "CreditPoolLedgerGrant": {
+        "type": "object",
+        "required": [
+          "id",
+          "expiresAt",
+          "conversionRate"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/GrantId"
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The grant's own expiry, or null if it never expires."
+          },
+          "conversionRate": {
+            "type": "string",
+            "description": "The pool's pricing-unit conversion rate ($ per credit), as a decimal string."
+          }
+        }
+      },
+      "CreditPoolLedgerFeature": {
+        "type": "object",
+        "description": "A metered feature of a price.",
+        "required": [
+          "id",
+          "key",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The feature id."
+          },
+          "key": {
+            "type": "string",
+            "description": "The feature key."
+          },
+          "name": {
+            "type": "string",
+            "description": "The feature name."
+          }
+        }
+      },
       "CreditPoolLedgerEntry": {
         "type": "object",
         "description": "A single, typed event in a pool's balance history.",
@@ -19676,12 +19497,16 @@
           "amount",
           "startingBalance",
           "endingBalance",
-          "grant"
+          "grant",
+          "price",
+          "features",
+          "quantity",
+          "reverses"
         ],
         "properties": {
           "id": {
             "type": "string",
-            "description": "Entry identifier. For an `increment` entry produced by a grant's original funding, this is the grant's own id (`grt_…`) and is stable across requests. For every other entry (recurrence-refill increments, `decrement`, `void`, `expiration`), this id is derived per request and is not a stable identifier for polling — key on `(grant.id, entryType, at)` instead."
+            "description": "Entry identifier, stable across requests: key on `id`. A `decrement` carries the id of its draw record, a reversal its own record id, the first `increment` of a grant the grant's id (`grt_…`), and a refill, `void` or `expiration` an id derived from the grant and the instant. Two draws of one price from one grant at one instant are two entries with different ids."
           },
           "object": {
             "type": "string",
@@ -19711,41 +19536,176 @@
           },
           "amount": {
             "type": "number",
-            "description": "Signed change to the pool's total balance from this entry. Positive for `increment`; negative (or zero) for `decrement`, `void`, and `expiration`."
+            "description": "Signed change to the pool's committed balance from this entry. Positive for `increment`, including the reversal of a draw; negative (or zero) for `decrement`, `void`, and `expiration`."
           },
           "startingBalance": {
             "type": "number",
-            "description": "Pool's total balance immediately before this entry."
+            "description": "Pool's committed balance immediately before this entry."
           },
           "endingBalance": {
             "type": "number",
-            "description": "Pool's total balance immediately after this entry."
+            "description": "Pool's committed balance immediately after this entry."
           },
           "grant": {
-            "type": "object",
-            "description": "The grant this entry relates to — the grant that funded the pool for `increment`, or the grant whose balance changed for `decrement`, `void`, and `expiration`.",
+            "$ref": "#/components/schemas/CreditPoolLedgerGrant",
+            "description": "The grant this entry relates to: the grant that funded the pool for `increment`, or the grant whose balance changed for `decrement`, `void`, `expiration` and a reversal."
+          },
+          "price": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The credit price the credits were drawn through. Set on a `decrement` and on a reversal; null on every other entry.",
             "required": [
-              "id",
-              "expiresAt",
-              "conversionRate"
+              "id"
             ],
             "properties": {
               "id": {
-                "$ref": "#/components/schemas/GrantId"
-              },
-              "expiresAt": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "format": "date-time",
-                "description": "The grant's own expiry, or null if it never expires."
-              },
-              "conversionRate": {
                 "type": "string",
-                "description": "The pool's pricing-unit conversion rate ($ per credit), as a decimal string."
+                "description": "The price id."
               }
             }
+          },
+          "features": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "Every metered feature of the price, sorted by `key`, including features deleted after they were attached. Set on a `decrement` and on a reversal; null on every other entry.",
+            "items": {
+              "$ref": "#/components/schemas/CreditPoolLedgerFeature"
+            }
+          },
+          "quantity": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The metric value of the usage of the billed period the draw covers, in the metric's own unit. A draw funded from several grants appears as one decrement per grant, and each repeats the period's whole usage: sum `amount`, never `quantity`, across decrements. A reversal carries the quantity of the draw it undoes. Null on every other entry."
+          },
+          "reverses": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "On a reversal, the `id` of the `decrement` entry it undoes. Null on every other entry."
+          }
+        }
+      },
+      "CreditPoolLedgerDrawdown": {
+        "type": "object",
+        "description": "One price's estimated draw: the usage and the credits it costs.",
+        "required": [
+          "price",
+          "features",
+          "quantity",
+          "amount"
+        ],
+        "properties": {
+          "price": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The price id."
+              }
+            }
+          },
+          "features": {
+            "type": "array",
+            "description": "Every metered feature of the price, sorted by `key`.",
+            "items": {
+              "$ref": "#/components/schemas/CreditPoolLedgerFeature"
+            }
+          },
+          "quantity": {
+            "type": "number",
+            "description": "The metric value of the price's usage in the unsettled periods."
+          },
+          "amount": {
+            "type": "number",
+            "description": "Credits the usage costs, period to date. Positive when credits are drawn."
+          }
+        }
+      },
+      "CreditPoolLedgerPendingExpiry": {
+        "type": "object",
+        "description": "A grant void or expiry that an open or planned period can still draw down.",
+        "required": [
+          "kind",
+          "at",
+          "amount",
+          "grant"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "void",
+              "expiration"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "amount": {
+            "type": "number",
+            "description": "The estimated credits that lapse, positive or zero."
+          },
+          "grant": {
+            "$ref": "#/components/schemas/CreditPoolLedgerGrant"
+          }
+        }
+      },
+      "CreditPoolLedgerPending": {
+        "type": "object",
+        "description": "An estimate of what no invoice has settled yet, as of `asOf`. It never changes `startingBalance` or `endingBalance`, and the `entryType` filter does not narrow it.",
+        "required": [
+          "asOf",
+          "estimated",
+          "drawdown",
+          "total",
+          "expiries",
+          "overage"
+        ],
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The pool's current time: the test clock time of the customer's newest active subscription if it has one, otherwise now."
+          },
+          "estimated": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "Always true: every figure here is an estimate."
+          },
+          "drawdown": {
+            "type": "array",
+            "description": "The usage of every unsettled period, per price. Empty when every period is settled.",
+            "items": {
+              "$ref": "#/components/schemas/CreditPoolLedgerDrawdown"
+            }
+          },
+          "total": {
+            "type": "number",
+            "description": "The sum of the `drawdown` amounts."
+          },
+          "expiries": {
+            "type": "array",
+            "description": "Grant voids and expiries that an open or planned period can still draw down, with the amount each would still lapse. Each becomes a `void` or `expiration` entry once those periods are settled or their invoices cancelled; a cancelled period's usage stays drawn from the grant.",
+            "items": {
+              "$ref": "#/components/schemas/CreditPoolLedgerPendingExpiry"
+            }
+          },
+          "overage": {
+            "type": "number",
+            "description": "The estimated credits that no grant could fund. An invoice bills them as a `credit_overage` line."
           }
         }
       },
@@ -19768,10 +19728,14 @@
           },
           "entries": {
             "type": "array",
-            "description": "Ledger entries within the requested window, ordered oldest first.",
+            "description": "Committed ledger entries within the requested window, ordered oldest first.",
             "items": {
               "$ref": "#/components/schemas/CreditPoolLedgerEntry"
             }
+          },
+          "pending": {
+            "$ref": "#/components/schemas/CreditPoolLedgerPending",
+            "description": "Present on the first page only (`offset` 0)."
           },
           "pagination": {
             "$ref": "#/components/schemas/OffsetPagination"
@@ -19798,7 +19762,7 @@
       },
       "CreditPoolLedgerBucket": {
         "type": "object",
-        "description": "A rollup of ledger activity over one calendar-aligned period.",
+        "description": "A rollup of ledger activity over one calendar-aligned period, a sampled view: committed entries plus the estimated draw of the unsettled periods it overlaps.",
         "required": [
           "period",
           "startingBalance",
@@ -19807,7 +19771,9 @@
           "decremented",
           "voided",
           "expired",
-          "entryCount"
+          "entryCount",
+          "drawdown",
+          "estimated"
         ],
         "properties": {
           "period": {
@@ -19815,11 +19781,11 @@
           },
           "startingBalance": {
             "type": "number",
-            "description": "Pool's total balance at `period.from`."
+            "description": "Pool's balance at the end of the bucket before this one, or the window's `startingBalance` for the first."
           },
           "endingBalance": {
             "type": "number",
-            "description": "Pool's total balance at `period.to`."
+            "description": "Pool's balance at `period.to`. On an `estimated` bucket it includes the estimated draws."
           },
           "incremented": {
             "type": "number",
@@ -19827,19 +19793,30 @@
           },
           "decremented": {
             "type": "number",
-            "description": "Net credits drawn down during this period from `decrement` entries (negative or zero). Zero when excluded by an `entryType` filter."
+            "description": "Net credits drawn down during this period: `decrement` entries plus the change in the estimated draw since the bucket before. Negative, or positive when a metric fell. The buckets of one open period add up to its cost so far. Zero when excluded by an `entryType` filter."
           },
           "voided": {
             "type": "number",
-            "description": "Net credits removed during this period from `void` entries (negative or zero). Zero when excluded by an `entryType` filter."
+            "description": "Net credits removed during this period by voids: `void` entries plus the change in what voided grants still hold while their void is an estimate, since the bucket before. Negative, or positive when later usage draws an estimated void down. Zero when excluded by an `entryType` filter."
           },
           "expired": {
             "type": "number",
-            "description": "Net credits removed during this period from `expiration` entries (negative or zero). Zero when excluded by an `entryType` filter."
+            "description": "Net credits removed during this period by expiries: `expiration` entries plus the change in what expired grants still hold while their expiry is an estimate, since the bucket before. Negative, or positive when later usage draws an estimated expiry down. Zero when excluded by an `entryType` filter."
           },
           "entryCount": {
             "type": "integer",
             "description": "Number of ledger entries (after any `entryType` filter) that fell within this period."
+          },
+          "drawdown": {
+            "type": "array",
+            "description": "Per price, the estimated draw of the unsettled periods this bucket overlaps, cumulative from each period's start to the bucket's end. Empty when no period is unsettled here. An `entryType` filter does not narrow it.",
+            "items": {
+              "$ref": "#/components/schemas/CreditPoolLedgerDrawdown"
+            }
+          },
+          "estimated": {
+            "type": "boolean",
+            "description": "True when the bucket overlaps an unsettled billed period, or an estimated void or expiry moved its balance."
           }
         }
       },
@@ -20727,7 +20704,7 @@
           },
           "paymentTermDays": {
             "type": "integer",
-            "description": "Payment term in days (\"Net X\") snapshotted onto every invoice the subscription generates (invoice dueAt = invoice issue date + paymentTermDays). Defaults to 0 (\"due on issue\"); a non-zero value is valid on any subscription, whatever its payment method.",
+            "description": "Payment term in days (\"Net X\") snapshotted onto every invoice the subscription generates (invoice dueAt = invoice issue date + paymentTermDays). Set at the start: the one the start named, else the customer's `paymentTermDays`, else the merchant's `defaultPaymentTermDays`, else 0 (\"due on issue\"). A non-zero value is valid on any subscription, whatever its payment method.",
             "minimum": 0,
             "maximum": 365
           },
@@ -22159,224 +22136,22 @@
           }
         }
       },
-      "SubscriptionProposalStatus": {
+      "ContractStatus": {
         "type": "string",
         "enum": [
-          "pending",
-          "approved",
-          "rejected"
+          "draft",
+          "rejected",
+          "scheduled",
+          "active",
+          "ended"
         ],
-        "description": "`pending` until a person approves or rejects the proposal."
+        "x-speakeasy-unknown-values": "allow",
+        "description": "`draft` and `rejected` hold while the contract was never approved. After approval the status follows the dates, on the customer's clock: `scheduled` before `contractStart`, `active` from it, and `ended` once `contractEnd` or `terminatedAt` has passed."
       },
-      "SubscriptionProposalValues": {
-        "type": "object",
-        "additionalProperties": false,
-        "description": "The values of a subscription proposal: the fields of `POST /v0/subscriptionProposals` without `externalReference`, each as that request takes it. A field the client left out is absent.",
-        "required": [
-          "planId",
-          "customerId",
-          "name",
-          "startedAt"
-        ],
-        "properties": {
-          "autoCharge": {
-            "type": "boolean",
-            "description": "Enable automatic charging of invoices using stored payment methods. When true, invoices will be automatically paid using off-session payment. Defaults to false."
-          },
-          "taxExempt": {
-            "type": "boolean",
-            "description": "When true, forces tax rate to 0%. Use for customers with verified tax-exempt status."
-          },
-          "customerId": {
-            "$ref": "#/components/schemas/CustomerId"
-          },
-          "endingAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Subscription expiration timestamp in ISO 8601 format. Sample values: '2024-12-31T23:59:59Z', '2025-01-15T10:30:00Z'. Omit for indefinite subscriptions. Must be after startedAt: a value at or before it is rejected with 400."
-          },
-          "name": {
-            "type": "string",
-            "description": "Subscription identifier combining customer and service details. Sample values: 'TechCorp - LLM API Access', 'Analytics Co - Data Platform Enterprise', 'StartupXYZ - Image Generation Service', 'Enterprise Inc - ML Training Platform'"
-          },
-          "planId": {
-            "$ref": "#/components/schemas/PlanId"
-          },
-          "prefundAmount": {
-            "type": "string",
-            "deprecated": true,
-            "description": "Deprecated. This field is ignored and has no effect."
-          },
-          "minimumAccountBalance": {
-            "type": "string",
-            "deprecated": true,
-            "description": "Deprecated. This field is ignored and has no effect."
-          },
-          "redirectUrls": {
-            "title": "SubscriptionProposalRedirectUrls",
-            "type": "object",
-            "description": "Optional redirect URLs after payment completion or failure. If not provided, uses default platform behavior.",
-            "properties": {
-              "onSuccess": {
-                "type": "string",
-                "format": "uri",
-                "description": "Redirect destination after successful payment. Sample values: 'https://app.example.com/success', 'https://dashboard.company.com/welcome', 'https://portal.startup.io/complete'"
-              },
-              "onFailure": {
-                "type": "string",
-                "format": "uri",
-                "description": "Redirect destination after failed payment. Sample values: 'https://app.example.com/payment-failed', 'https://dashboard.company.com/retry', 'https://portal.startup.io/error'"
-              }
-            }
-          },
-          "startedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Subscription activation timestamp in ISO 8601 format. Sample values: '2024-01-15T10:30:00Z', '2024-02-01T00:00:00Z'"
-          },
-          "elapsedPeriodBilling": {
-            "type": "string",
-            "enum": [
-              "none",
-              "per_period"
-            ],
-            "description": "Whether a backdated start bills its elapsed periods. A start is backdated when `startedAt` is more than 24 hours before the subscription is created. `none` bills only charges that fall due from the moment of creation, for a customer whose earlier periods another system already billed. `per_period` bills every charge that fell due from `startedAt`, on one first invoice; it refuses a `startedAt` more than 12 months back, with the code `PER_PERIOD_LOOKBACK_EXCEEDED`. Has no effect on a start that is not backdated. Defaults to `none`."
-          },
-          "billingAnchor": {
-            "type": "string",
-            "format": "date-time",
-            "description": "A billing anchor for this subscription, in place of the plan's. Any instant, past or future. The subscription's billing anchor is its first recurrence on or after `startedAt`, stepping back or forward by whole billing cadences. Example: on a monthly plan, an anchor of '2027-01-31T00:00:00Z' with a start of '2026-10-10T00:00:00Z' gives '2026-10-31T00:00:00Z'. A create is refused with 400 when the resolved anchor does not line up with the usage period anchor of a feature that credits unused balance. Omit it to use the plan's billing anchor. A repeated create that names an anchor resolving to a different instant than the existing subscription's gets 409."
-          },
-          "testClockId": {
-            "type": "string",
-            "description": "Test clock identifier for simulating time-based billing scenarios. Sample values: 'tc_abc123xyz', 'tc_789def456'. Restricted to non-production environments (local, dev, sandbox). Must belong to the same merchant organization."
-          },
-          "renewalReminderEnabled": {
-            "type": "boolean",
-            "nullable": true,
-            "description": "Override plan setting for renewal reminder emails. When set, this subscription's setting takes precedence over the plan default. Set to true to enable reminders, false to disable, or null/omit to use plan default."
-          },
-          "renewalReminderDays": {
-            "type": "integer",
-            "nullable": true,
-            "description": "Override plan setting for number of days before renewal to send the reminder. Only used if renewalReminderEnabled is true (or inherited from plan). Set to null to use plan default.",
-            "minimum": 1,
-            "maximum": 30
-          },
-          "paymentTermDays": {
-            "type": "integer",
-            "description": "Payment term in days (\"Net X\") applied to every invoice the subscription generates: invoice dueAt = invoice issue date + paymentTermDays. Defaults to 0 (\"due on issue\"). Valid on any subscription, whatever its payment method. With a non-zero value Invoice 0's payment session expires at its due date, and sending `sessionExpiryMinutes` with it answers 400 `SESSION_EXPIRY_NOT_ALLOWED_WITH_PAYMENT_TERM`.",
-            "minimum": 0,
-            "maximum": 365
-          },
-          "sessionExpiryMinutes": {
-            "type": "number",
-            "description": "Number of minutes until the payment session expires. Defaults to 240 minutes (4 hours) if not provided. Not accepted with a non-zero `paymentTermDays`: the session then expires at the invoice due date.",
-            "minimum": 1
-          },
-          "versionPolicy": {
-            "$ref": "#/components/schemas/SubscriptionVersionPolicy"
-          },
-          "metadata": {
-            "$ref": "#/components/schemas/SubscriptionMetadata"
-          },
-          "changeReason": {
-            "$ref": "#/components/schemas/ChangeReason"
-          },
-          "changeDescription": {
-            "type": "string",
-            "maxLength": 1000,
-            "description": "A free-text note on why these intervals are changing."
-          },
-          "changeMetadata": {
-            "$ref": "#/components/schemas/IntervalChangeMetadata"
-          },
-          "addPrices": {
-            "type": "array",
-            "maxItems": 25,
-            "items": {
-              "$ref": "#/components/schemas/SubscriptionCreateAddPriceOp"
-            },
-            "description": "Catalog prices to bill on this subscription that its plan version does not carry. Each must be owned by the same merchant and use the standard price model."
-          },
-          "overridePrices": {
-            "type": "array",
-            "maxItems": 25,
-            "items": {
-              "$ref": "#/components/schemas/SubscriptionCreateOverridePriceOp"
-            },
-            "description": "Rate or quantity overrides for prices the plan version does carry."
-          },
-          "removePrices": {
-            "type": "array",
-            "maxItems": 25,
-            "items": {
-              "$ref": "#/components/schemas/SubscriptionCreateRemovePriceOp"
-            },
-            "description": "Plan prices this subscription does not bill."
-          },
-          "planVersionId": {
-            "type": "string",
-            "description": "A published version of `planId` to pin the proposal to. Only a pinned proposal (`versionPolicy: \"pinned\"`) names a version. One that names none, or `null`, pins the plan's default version, as a change of `planId` without a version does. A floating proposal follows the plan's default version, and one that names a version is refused with 400."
-          },
-          "adjustments": {
-            "type": "array",
-            "maxItems": 25,
-            "items": {
-              "$ref": "#/components/schemas/CreateSubscriptionAdjustmentRequest"
-            },
-            "description": "Adjustments the subscription gets when the proposal is approved. Each is checked as subscription adjustment create checks it, against the prices the proposal bills and the other adjustments in this list."
-          }
-        }
-      },
-      "SubscriptionProposalRefusedResync": {
-        "type": "object",
-        "description": "The CRM's latest re-sync of this proposal that was refused, so a reviewer can see what the CRM asked for. A later send that applies or matches `requested`, an amend after which `current` holds every value it changed, and a reject clear it. A send that repeats it changes nothing.",
-        "required": [
-          "receivedAt",
-          "code",
-          "fields",
-          "values",
-          "credentialId"
-        ],
-        "additionalProperties": false,
-        "properties": {
-          "receivedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the refused values arrived."
-          },
-          "code": {
-            "type": "string",
-            "enum": [
-              "SUBSCRIPTION_PROPOSAL_RESYNC_CONFLICT",
-              "SUBSCRIPTION_PROPOSAL_ALREADY_APPROVED"
-            ],
-            "description": "The code of the 409 the send answered."
-          },
-          "fields": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The fields that conflict with an amendment, or on an approved proposal the fields the CRM changed."
-          },
-          "values": {
-            "$ref": "#/components/schemas/SubscriptionProposalValues",
-            "description": "The values the CRM sent, without `externalReference`."
-          },
-          "credentialId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The key or OAuth client that sent them; null for a session."
-          }
-        }
+      "ContractId": {
+        "type": "string",
+        "pattern": "^ctr_[a-zA-Z0-9]+$",
+        "description": "Unique identifier for a contract."
       },
       "Provider": {
         "type": "string",
@@ -22384,14 +22159,14 @@
         "maxLength": 64,
         "description": "Lowercase snake_case provider identifier (e.g. `salesforce`, `netsuite`)"
       },
-      "SubscriptionProposalExternalReference": {
+      "ContractExternalReference": {
         "type": "object",
-        "description": "The record in another system, such as a CRM deal, that the proposal comes from. A create naming a record that already has a proposal acts on that proposal, as the create operation describes.",
         "required": [
           "provider",
           "externalId"
         ],
         "additionalProperties": false,
+        "description": "The record in another system, such as a CRM deal, that the contract comes from. A create that names a record that already has a contract returns that contract and creates nothing.",
         "properties": {
           "provider": {
             "$ref": "#/components/schemas/Provider"
@@ -22401,368 +22176,1087 @@
           }
         }
       },
-      "SubscriptionProposalRejectionReason": {
-        "type": "string",
-        "enum": [
-          "price_mismatch",
-          "wrong_plan",
-          "wrong_start_date",
-          "wrong_customer",
-          "duplicate",
-          "other"
-        ],
-        "x-speakeasy-unknown-values": "allow",
-        "description": "Why a person rejected the proposal. `price_mismatch`: a price or discount is not the one agreed. `wrong_plan`: the proposal names the wrong plan. `wrong_start_date`: the start date is wrong. `wrong_customer`: the proposal names the wrong customer. `duplicate`: the customer already has this subscription, or another proposal holds it. `other`: another reason, explained in `text`."
-      },
-      "SubscriptionProposalDecider": {
+      "ContractAutoApprove": {
         "type": "object",
-        "description": "Who decided a proposal.",
         "required": [
-          "type",
-          "name"
+          "contract",
+          "invoices"
         ],
+        "additionalProperties": false,
+        "description": "Two separate choices. `contract`: approve the contract, and each change to it, when it is written. It needs the `contracts:approve` permission. `invoices`: approve its invoices when they are collected.",
         "properties": {
-          "type": {
-            "type": "string",
-            "enum": [
-              "user",
-              "apiKey"
-            ],
-            "x-speakeasy-unknown-values": "allow",
-            "description": "`user` for a member of the merchant, `apiKey` for an API key. Open set."
+          "contract": {
+            "type": "boolean"
           },
-          "name": {
-            "type": "string",
-            "description": "A user's first and last name, or their email when both are blank; an API key's name."
+          "invoices": {
+            "type": "boolean"
           }
         }
       },
-      "SubscriptionProposalRevision": {
+      "ContractLineId": {
+        "type": "string",
+        "pattern": "^ctrl_[a-zA-Z0-9]+$",
+        "description": "Unique identifier for a contract line. It stays the same in every version of the contract."
+      },
+      "ContractLinePrice": {
         "type": "object",
-        "description": "One set of values the client sent for a proposal. A revision never changes.",
         "required": [
-          "id",
-          "version",
-          "values",
-          "createdAt",
-          "createdByCredentialId"
+          "model",
+          "properties"
         ],
         "additionalProperties": false,
+        "description": "How the line is priced: a pricing model and its properties, for example `standard` with `unitPrice`.",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "The pricing model, for example `standard`."
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The model's properties. A rate is a decimal string, for example `{ \"unitPrice\": \"1000\" }`."
+          }
+        }
+      },
+      "ContractPaymentTerm": {
+        "type": "string",
+        "enum": [
+          "in_advance",
+          "in_arrears"
+        ],
+        "x-speakeasy-unknown-values": "allow",
+        "description": "`in_advance` charges a period when it starts. `in_arrears` charges it when it ends."
+      },
+      "ContractRateType": {
+        "type": "string",
+        "enum": [
+          "amount",
+          "proportion"
+        ],
+        "x-speakeasy-unknown-values": "allow",
+        "description": "`amount` is a rate in currency. `proportion` is a share of another amount."
+      },
+      "ContractSupplyScope": {
+        "type": "string",
+        "enum": [
+          "IN_SCOPE",
+          "OUTSIDE_SCOPE"
+        ],
+        "x-speakeasy-unknown-values": "allow",
+        "description": "Whether the supply is in the scope of tax."
+      },
+      "ContractLine": {
+        "type": "object",
+        "description": "A line of a contract as stored: the rate, the quantity and the dates it bills on.",
+        "required": [
+          "id",
+          "itemId",
+          "billableMetricId",
+          "copiedFromPriceId",
+          "price",
+          "quantity",
+          "billingCadence",
+          "paymentTerm",
+          "billDate",
+          "startDate",
+          "endDate",
+          "billingAnchor",
+          "invoiceOffsetDays",
+          "featureId",
+          "entitlementTemplate",
+          "invoiceDisplayName",
+          "description",
+          "invoiceDisplayGroup",
+          "rateType",
+          "supplyScope",
+          "outsideScopeLabel"
+        ],
         "properties": {
           "id": {
+            "$ref": "#/components/schemas/ContractLineId"
+          },
+          "itemId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^itm_[a-zA-Z0-9]+$",
+            "description": "The item the line sells."
+          },
+          "billableMetricId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The billable metric a metered line bills. Null for a fee line."
+          },
+          "copiedFromPriceId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The plan price the line was copied from, for display only. The line does not follow later changes to that price."
+          },
+          "price": {
+            "$ref": "#/components/schemas/ContractLinePrice"
+          },
+          "quantity": {
             "type": "string"
           },
-          "version": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "1 for the values the proposal was created with, then one more for each set sent after."
+          "billingCadence": {
+            "type": "string"
           },
-          "values": {
-            "$ref": "#/components/schemas/SubscriptionProposalValues",
-            "description": "The values as the client sent them, without `externalReference`."
+          "paymentTerm": {
+            "$ref": "#/components/schemas/ContractPaymentTerm"
           },
-          "createdAt": {
+          "billDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The date of the line's one-time charge."
+          },
+          "startDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The date the line starts billing."
+          },
+          "endDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The date the line stops billing."
+          },
+          "billingAnchor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The date the line's billing cycle is counted from."
+          },
+          "invoiceOffsetDays": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "featureId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entitlementTemplate": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          },
+          "invoiceDisplayName": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "invoiceDisplayGroup": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rateType": {
+            "$ref": "#/components/schemas/ContractRateType"
+          },
+          "supplyScope": {
+            "$ref": "#/components/schemas/ContractSupplyScope"
+          },
+          "outsideScopeLabel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ContractPendingChange": {
+        "type": "object",
+        "description": "A change to an approved contract that waits for a decision. It has the same fields as the contract, with the values the change would give.",
+        "required": [
+          "name",
+          "contractStart",
+          "contractEnd",
+          "billingAnchor",
+          "billingStartsAt",
+          "upliftPercent",
+          "note",
+          "autoCharge",
+          "bankTransferOnly",
+          "autoApprove",
+          "terminatedAt",
+          "terminationReason",
+          "lines",
+          "updatedAt",
+          "createdByPrincipalId"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "contractStart": {
             "type": "string",
             "format": "date-time"
           },
-          "createdByCredentialId": {
+          "contractEnd": {
             "type": "string",
-            "nullable": true,
-            "description": "The API key or OAuth client that sent the values; null for a dashboard session."
+            "format": "date-time"
+          },
+          "billingAnchor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The date the contract's billing cycles are counted from."
+          },
+          "billingStartsAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The date billing starts, when it is not the contract start."
+          },
+          "upliftPercent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The yearly price uplift, in percent."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "autoCharge": {
+            "type": "boolean"
+          },
+          "bankTransferOnly": {
+            "type": "boolean"
+          },
+          "autoApprove": {
+            "$ref": "#/components/schemas/ContractAutoApprove"
+          },
+          "terminatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The date the contract was ended early."
+          },
+          "terminationReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContractLine"
+            }
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this version last changed. Send it back as `basedOnUpdatedAt` to edit it."
+          },
+          "createdByPrincipalId": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
-      "SubscriptionProposal": {
+      "ContractValidationError": {
         "type": "object",
-        "description": "A subscription a client proposed, held until a person approves or rejects it. No subscription exists until it is approved.",
+        "description": "One reason the version that waits cannot be approved.",
+        "required": [
+          "scope",
+          "code",
+          "message"
+        ],
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "contract",
+              "line"
+            ],
+            "title": "ContractValidationErrorScope"
+          },
+          "code": {
+            "type": "string",
+            "description": "For example `LINE_ITEM_ARCHIVED`, `LINE_DATES_OUTSIDE_TERM` or `CONTRACT_RETILE_NOT_AVAILABLE`."
+          },
+          "lineId": {
+            "$ref": "#/components/schemas/ContractLineId"
+          },
+          "field": {
+            "type": "string",
+            "description": "The field to change."
+          },
+          "allowedDates": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "On `LINE_TERM_END_NOT_ON_WINDOW_BOUNDARY`, the two dates either side of the term end that a window boundary allows."
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ContractConflictWarning": {
+        "type": "object",
+        "description": "A line that shares an item or a billable metric with a line of another live contract of the customer. It never stops an approval.",
+        "required": [
+          "code",
+          "lineId",
+          "otherContractId",
+          "otherLineId",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "ITEM_ON_OTHER_LIVE_CONTRACT",
+              "METRIC_ON_OTHER_LIVE_CONTRACT"
+            ],
+            "title": "ContractConflictWarningCode"
+          },
+          "lineId": {
+            "$ref": "#/components/schemas/ContractLineId"
+          },
+          "otherContractId": {
+            "$ref": "#/components/schemas/ContractId"
+          },
+          "otherLineId": {
+            "$ref": "#/components/schemas/ContractLineId"
+          },
+          "itemId": {
+            "type": "string"
+          },
+          "billableMetricId": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "Contract": {
+        "type": "object",
+        "description": "A set of priced lines with a fixed term, owned by one customer and billed in one currency. The fields show the version in force: the last approved one, or the draft while nothing is approved yet. A change that waits for approval is in `pendingChange`.",
         "required": [
           "id",
           "object",
           "merchantId",
-          "status",
           "customerId",
-          "planId",
-          "planVersionId",
-          "resolvedPlanVersionId",
-          "hash",
-          "testClockId",
-          "requested",
-          "current",
-          "amendedFields",
-          "refusedResync",
-          "lockVersion",
-          "source",
+          "currency",
+          "status",
+          "createdAt",
           "externalReference",
-          "subscriptionId",
-          "rejectionReason",
-          "rejectionText",
+          "name",
+          "contractStart",
+          "contractEnd",
+          "billingAnchor",
+          "billingStartsAt",
+          "upliftPercent",
+          "note",
+          "autoCharge",
+          "bankTransferOnly",
+          "autoApprove",
+          "terminatedAt",
+          "terminationReason",
+          "lines",
+          "updatedAt",
+          "createdByPrincipalId",
+          "pendingChange",
           "decidedAt",
           "decidedByPrincipalId",
-          "decidedBy",
-          "strandedAt",
-          "createdByPrincipalId",
-          "createdByCredentialId",
-          "createdAt",
-          "updatedAt"
+          "rejectReason",
+          "rejectText"
         ],
         "properties": {
           "id": {
-            "type": "string"
+            "$ref": "#/components/schemas/ContractId"
           },
           "object": {
             "type": "string",
             "enum": [
-              "subscriptionProposal"
+              "contract"
             ]
           },
           "merchantId": {
             "$ref": "#/components/schemas/OrganizationId"
           },
-          "status": {
-            "$ref": "#/components/schemas/SubscriptionProposalStatus"
-          },
           "customerId": {
             "$ref": "#/components/schemas/CustomerId"
           },
-          "planId": {
-            "$ref": "#/components/schemas/PlanId"
+          "currency": {
+            "type": "string"
           },
-          "planVersionId": {
+          "status": {
+            "$ref": "#/components/schemas/ContractStatus"
+          },
+          "createdAt": {
             "type": "string",
-            "nullable": true,
-            "description": "The plan version a pinned proposal is pinned to. Null for a floating proposal, which follows the plan's default version."
-          },
-          "resolvedPlanVersionId": {
-            "type": "string",
-            "nullable": true,
-            "description": "The plan version approve would use now: `planVersionId` when pinned, else the plan's default version. Null when the plan has no published version."
-          },
-          "hash": {
-            "type": "string",
-            "description": "Changes whenever `current` or `resolvedPlanVersionId` changes. A decision sends it as `basedOnHash`, so a person only decides on the proposal they read."
-          },
-          "testClockId": {
-            "type": "string",
-            "nullable": true
-          },
-          "requested": {
-            "$ref": "#/components/schemas/SubscriptionProposalValues",
-            "description": "The values as the client last sent them, without `externalReference`."
-          },
-          "current": {
-            "$ref": "#/components/schemas/SubscriptionProposalValues",
-            "description": "The values as they are now, amendments included, with `planVersionId` when the proposal is pinned. Approve creates the subscription from them."
-          },
-          "amendedFields": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The top-level fields a person amended. A re-send of the external reference keeps the person's value for each; a field stays amended when the client sends the person's value."
-          },
-          "refusedResync": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SubscriptionProposalRefusedResync"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The CRM's latest refused re-sync, or null. It changes `hash`, so a decision made before it arrived answers 409 `SUBSCRIPTION_PROPOSAL_CHANGED`."
-          },
-          "lockVersion": {
-            "type": "integer",
-            "description": "Starts at 1, and every change to the proposal adds one."
-          },
-          "source": {
-            "type": "string",
-            "description": "The `provider` of the proposal's external reference, or `api` when it has none."
+            "format": "date-time",
+            "description": "When the contract was first written: the `createdAt` of its first version. It does not change when a version is approved or changed."
           },
           "externalReference": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SubscriptionProposalExternalReference"
+                "$ref": "#/components/schemas/ContractExternalReference"
               },
               {
                 "type": "null"
               }
-            ],
-            "description": "The record the proposal comes from. Null when it was created without one."
+            ]
           },
-          "subscriptionId": {
-            "type": "string",
-            "nullable": true,
-            "description": "The subscription approve created."
+          "name": {
+            "type": "string"
           },
-          "rejectionReason": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SubscriptionProposalRejectionReason"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the proposal was rejected. Null unless it is `rejected`."
-          },
-          "rejectionText": {
-            "type": "string",
-            "nullable": true,
-            "description": "The notes the reviewer gave with the rejection."
-          },
-          "decidedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "decidedByPrincipalId": {
-            "type": "string",
-            "nullable": true
-          },
-          "decidedBy": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SubscriptionProposalDecider"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Who approved or rejected the proposal, by name. Null until it is decided, and when the decider cannot be named: a decision made with the platform key, or by a principal that no longer exists."
-          },
-          "strandedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "Set when an approve ended with its subscription waiting for its first invoice; a repeated approve resumes it."
-          },
-          "createdByPrincipalId": {
-            "type": "string",
-            "nullable": true
-          },
-          "createdByCredentialId": {
-            "type": "string",
-            "nullable": true,
-            "description": "The API key or OAuth client that created the proposal; null for a dashboard session."
-          },
-          "createdAt": {
+          "contractStart": {
             "type": "string",
             "format": "date-time"
+          },
+          "contractEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "billingAnchor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The date the contract's billing cycles are counted from."
+          },
+          "billingStartsAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The date billing starts, when it is not the contract start."
+          },
+          "upliftPercent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The yearly price uplift, in percent."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "autoCharge": {
+            "type": "boolean"
+          },
+          "bankTransferOnly": {
+            "type": "boolean"
+          },
+          "autoApprove": {
+            "$ref": "#/components/schemas/ContractAutoApprove"
+          },
+          "terminatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The date the contract was ended early."
+          },
+          "terminationReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContractLine"
+            }
           },
           "updatedAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "When this version last changed. Send it back as `basedOnUpdatedAt` to edit it."
           },
-          "revisions": {
+          "createdByPrincipalId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pendingChange": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContractPendingChange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The change that waits for a decision, in the same shape as the contract."
+          },
+          "decidedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the version in force was approved or rejected."
+          },
+          "decidedByPrincipalId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rejectReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rejectText": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "validation": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SubscriptionProposalRevision"
+              "$ref": "#/components/schemas/ContractValidationError"
             },
-            "description": "Each set of values the client sent, earliest first. Present only with `expand=revisions`. The last one is `requested`."
+            "description": "The reasons the draft or pending change cannot be approved. Empty when it can, or when nothing waits. Present on the answer to one contract, not on a list."
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContractConflictWarning"
+            },
+            "description": "Where the draft or pending change shares an item or a billable metric with another live contract of the customer. Present on the answer to one contract, not on a list."
           }
         }
       },
-      "SubscriptionProposalConflictCode": {
-        "type": "string",
-        "enum": [
-          "SUBSCRIPTION_PROPOSAL_RESYNC_CONFLICT",
-          "SUBSCRIPTION_PROPOSAL_ALREADY_APPROVED",
-          "SUBSCRIPTION_PROPOSAL_NOT_PENDING",
-          "SUBSCRIPTION_PROPOSAL_CHANGED",
-          "SUBSCRIPTION_PROPOSAL_DUPLICATE",
-          "SUBSCRIPTION_PROPOSAL_INVALID"
-        ],
-        "x-speakeasy-unknown-values": "allow",
-        "description": "Why a proposal route answered 409. `RESYNC_CONFLICT`: a re-sync changed a field a person amended; stop, a person rejects and the CRM sends again. `ALREADY_APPROVED`: the proposal is approved; stop. `NOT_PENDING`: the proposal is decided; stop. `CHANGED`: the proposal changed since it was read; read it again and retry. `DUPLICATE`: the customer already has a live subscription for the product; reject the proposal. `INVALID`: the proposal now fails a check of subscription create; amend or reject it. Open set: approve can pass on a conflict of subscription create with that conflict's own code, so treat any other code as an unhandled conflict."
-      },
-      "SubscriptionProposalConflictDetails": {
+      "ContractItemLineEntry": {
         "type": "object",
-        "additionalProperties": true,
-        "description": "What the conflict names. Which fields are set depends on `code`.",
+        "required": [
+          "itemId",
+          "price",
+          "billingCadence",
+          "paymentTerm"
+        ],
+        "additionalProperties": false,
+        "description": "A new line priced in the request. The line is a fee line when the item has no billable metric, and a metered line when it has one.",
         "properties": {
-          "code": {
+          "itemId": {
             "type": "string",
-            "description": "On `SUBSCRIPTION_PROPOSAL_INVALID`, the failed check's own code, when it has one. On the other codes, the conflict's `code` again."
+            "pattern": "^itm_[a-zA-Z0-9]+$",
+            "description": "The item the line sells. It must belong to your merchant."
           },
-          "details": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "On `SUBSCRIPTION_PROPOSAL_INVALID`, the failed check's own details, when it has them."
+          "price": {
+            "$ref": "#/components/schemas/ContractLinePrice"
           },
-          "fields": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "On `SUBSCRIPTION_PROPOSAL_RESYNC_CONFLICT`, the fields that conflict with an amendment."
-          },
-          "subscriptionId": {
+          "billingCadence": {
             "type": "string",
-            "description": "On `SUBSCRIPTION_PROPOSAL_ALREADY_APPROVED`, the subscription the proposal created. On `SUBSCRIPTION_PROPOSAL_DUPLICATE`, the customer's live subscription for the product."
+            "description": "How often the line bills, as an ISO 8601 duration, for example `P1M` or `P1Y`."
           },
-          "status": {
+          "paymentTerm": {
+            "$ref": "#/components/schemas/ContractPaymentTerm"
+          },
+          "billableMetricId": {
             "type": "string",
-            "description": "On `SUBSCRIPTION_PROPOSAL_NOT_PENDING`, the proposal's status."
+            "pattern": "^bm_[a-zA-Z0-9]+$",
+            "description": "The billable metric the line bills. Leave it out for an item with one metric or none: a metric the item carries is taken, and an item without one gives a fee line. Name it when the item carries several."
           },
-          "field": {
+          "quantity": {
             "type": "string",
-            "description": "On `SUBSCRIPTION_PROPOSAL_CHANGED` from approve's compare-and-set, `lockVersion`, the compared field."
+            "pattern": "^\\d{1,12}(\\.\\d{1,8})?$",
+            "description": "How many units the rate applies to. A fee line is charged rate times quantity. Defaults to 1.",
+            "examples": [
+              "3"
+            ]
           },
-          "expected": {
+          "billDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The date of the line's one-time charge, when it has one."
+          },
+          "startDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The line starts billing on this date. Null: it starts with the contract."
+          },
+          "endDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The line stops billing on this date. Null: it ends with the contract."
+          },
+          "billingAnchor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The date the line's billing cycle is counted from. Null: the contract's anchor."
+          },
+          "invoiceOffsetDays": {
             "type": [
               "integer",
               "null"
             ],
-            "description": "On `SUBSCRIPTION_PROPOSAL_CHANGED` from approve's compare-and-set, the `lockVersion` the proposal holds."
+            "minimum": -3650,
+            "maximum": 3650,
+            "description": "Days before the charge date to invoice it, from -3650 to 3650. Null: invoice on the charge date."
           },
-          "actual": {
-            "type": "integer",
-            "description": "On `SUBSCRIPTION_PROPOSAL_CHANGED` from approve's compare-and-set, the `lockVersion` approve read."
+          "featureId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The feature the line grants, when it grants one."
           },
-          "entityType": {
-            "type": "string"
+          "entitlementTemplate": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true,
+            "description": "The entitlement the line grants, as a plan price states it."
           },
-          "entityId": {
-            "type": "string"
+          "invoiceDisplayName": {
+            "type": "string",
+            "description": "The line's name on the invoice. Defaults to the item's name."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Free text shown with the line."
+          },
+          "invoiceDisplayGroup": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Lines with the same group are shown together on the invoice."
+          },
+          "rateType": {
+            "$ref": "#/components/schemas/ContractRateType"
+          },
+          "supplyScope": {
+            "$ref": "#/components/schemas/ContractSupplyScope"
+          },
+          "outsideScopeLabel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The label of an outside-scope supply on the invoice."
           }
         }
       },
-      "SubscriptionProposalConflict": {
+      "ContractPlanVersionLineEntry": {
         "type": "object",
         "required": [
-          "error",
-          "message"
+          "planVersionId"
         ],
-        "description": "A 409 of a proposal route. Branch on `code`, never on `message`.",
+        "additionalProperties": false,
+        "description": "One new line for each price of the plan version. A line copies the price's model, rate, cadence, payment term, display fields and entitlement template, and does not follow later changes to the plan.",
         "properties": {
-          "requestId": {
-            "$ref": "#/components/schemas/RequestId"
-          },
-          "error": {
-            "title": "SubscriptionProposalConflictErrorType",
+          "planVersionId": {
             "type": "string",
-            "enum": [
-              "conflict"
+            "description": "The plan version to copy. It must belong to your merchant."
+          }
+        }
+      },
+      "ContractCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "customerId",
+          "currency",
+          "name",
+          "contractStart",
+          "contractEnd",
+          "autoCharge",
+          "bankTransferOnly",
+          "autoApprove",
+          "lines"
+        ],
+        "properties": {
+          "customerId": {
+            "$ref": "#/components/schemas/CustomerId"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "description": "The contract's currency, as an ISO 4217 code. It cannot change after create."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "contractStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "contractEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "billingAnchor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The date the contract's billing cycles are counted from. Null: the contract start."
+          },
+          "billingStartsAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The date billing starts. Null: the contract start."
+          },
+          "upliftPercent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d+(\\.\\d+)?$",
+            "description": "The yearly price uplift, in percent."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
             ]
           },
-          "message": {
-            "type": "string"
+          "autoCharge": {
+            "type": "boolean",
+            "description": "Charge the invoices with the customer's stored payment method."
           },
-          "code": {
-            "$ref": "#/components/schemas/SubscriptionProposalConflictCode"
+          "bankTransferOnly": {
+            "type": "boolean",
+            "description": "Pay the invoices by bank transfer only."
           },
-          "details": {
-            "$ref": "#/components/schemas/SubscriptionProposalConflictDetails"
+          "autoApprove": {
+            "$ref": "#/components/schemas/ContractAutoApprove"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ContractItemLineEntry"
+                },
+                {
+                  "$ref": "#/components/schemas/ContractPlanVersionLineEntry"
+                }
+              ]
+            },
+            "description": "The contract's lines. Every entry is a new line."
+          },
+          "externalReference": {
+            "$ref": "#/components/schemas/ContractExternalReference"
           }
         }
       },
-      "SubscriptionProposalDecision": {
+      "ContractExistingLineEntry": {
         "type": "object",
-        "description": "A decision on a pending proposal, and the `hash` of the proposal the person decided on. To reject, send `reason`, and `text` when the reason is `other`. An approval sends neither.",
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "description": "A line the contract already has. It keeps its identity, and each field sent changes. A field left out keeps the line's value.",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ContractLineId"
+          },
+          "price": {
+            "$ref": "#/components/schemas/ContractLinePrice"
+          },
+          "billingCadence": {
+            "type": "string",
+            "description": "How often the line bills, as an ISO 8601 duration, for example `P1M` or `P1Y`."
+          },
+          "paymentTerm": {
+            "$ref": "#/components/schemas/ContractPaymentTerm"
+          },
+          "billableMetricId": {
+            "type": "string",
+            "pattern": "^bm_[a-zA-Z0-9]+$",
+            "description": "The billable metric the line bills. Leave it out to keep the line's metric."
+          },
+          "quantity": {
+            "type": "string",
+            "pattern": "^\\d{1,12}(\\.\\d{1,8})?$",
+            "description": "How many units the rate applies to. A fee line is charged rate times quantity. Leave it out to keep the line's quantity.",
+            "examples": [
+              "3"
+            ]
+          },
+          "billDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The date of the line's one-time charge, when it has one."
+          },
+          "startDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The line starts billing on this date. Null: it starts with the contract."
+          },
+          "endDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The line stops billing on this date. Null: it ends with the contract."
+          },
+          "billingAnchor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The date the line's billing cycle is counted from. Null: the contract's anchor."
+          },
+          "invoiceOffsetDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": -3650,
+            "maximum": 3650,
+            "description": "Days before the charge date to invoice it, from -3650 to 3650. Null: invoice on the charge date."
+          },
+          "featureId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The feature the line grants, when it grants one."
+          },
+          "entitlementTemplate": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true,
+            "description": "The entitlement the line grants, as a plan price states it."
+          },
+          "invoiceDisplayName": {
+            "type": "string",
+            "description": "The line's name on the invoice. Leave it out to keep the line's name."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Free text shown with the line."
+          },
+          "invoiceDisplayGroup": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Lines with the same group are shown together on the invoice."
+          },
+          "rateType": {
+            "$ref": "#/components/schemas/ContractRateType"
+          },
+          "supplyScope": {
+            "$ref": "#/components/schemas/ContractSupplyScope"
+          },
+          "outsideScopeLabel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The label of an outside-scope supply on the invoice."
+          },
+          "itemId": {
+            "type": "string",
+            "pattern": "^itm_[a-zA-Z0-9]+$",
+            "description": "The item the line sells. It must belong to your merchant. Leave it out to keep the line's item."
+          }
+        }
+      },
+      "ContractUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "customerId": {
+            "$ref": "#/components/schemas/CustomerId"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "contractStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "contractEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "billingAnchor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The date the contract's billing cycles are counted from. Null: the contract start."
+          },
+          "billingStartsAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The date billing starts. Null: the contract start."
+          },
+          "upliftPercent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d+(\\.\\d+)?$",
+            "description": "The yearly price uplift, in percent."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "autoCharge": {
+            "type": "boolean",
+            "description": "Charge the invoices with the customer's stored payment method."
+          },
+          "bankTransferOnly": {
+            "type": "boolean",
+            "description": "Pay the invoices by bank transfer only."
+          },
+          "terminatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "End the contract early on this date."
+          },
+          "terminationReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "autoApprove": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "contract": {
+                "type": "boolean"
+              },
+              "invoices": {
+                "type": "boolean"
+              }
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ContractExistingLineEntry"
+                },
+                {
+                  "$ref": "#/components/schemas/ContractItemLineEntry"
+                },
+                {
+                  "$ref": "#/components/schemas/ContractPlanVersionLineEntry"
+                }
+              ]
+            },
+            "description": "The complete set of lines. An entry with an `id` keeps that line and changes the fields sent. An entry without one is a new line. A line left out is removed."
+          },
+          "basedOnUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The `updatedAt` of the draft or pending change you read. It is required to edit a draft or a pending change. A different value answers 409 `CONTRACT_CHANGED`."
+          }
+        }
+      },
+      "ContractDecision": {
+        "type": "object",
+        "description": "A decision on the version that waits, and the `updatedAt` of the version the person decided on.",
         "required": [
           "decision",
-          "basedOnHash"
+          "basedOnUpdatedAt"
         ],
         "additionalProperties": false,
         "properties": {
@@ -22772,23 +23266,261 @@
               "approve",
               "reject"
             ],
-            "description": "`approve` creates the subscription and makes the proposal `approved`. `reject` rejects the proposal. Either is final: the proposal never becomes `pending` again."
+            "description": "`approve` generates the line items and makes the version the one in force. `reject` rejects a draft, or discards a pending change."
           },
-          "basedOnHash": {
+          "basedOnUpdatedAt": {
             "type": "string",
-            "pattern": "^[0-9a-f]{64}$",
-            "description": "The proposal's `hash` as the person read it. When the proposal has changed since, the decision is refused with 409 `SUBSCRIPTION_PROPOSAL_CHANGED`: read the proposal again and decide on what it holds now."
+            "format": "date-time",
+            "description": "The `updatedAt` of the draft or pending change as the person read it. When it changed since, the decision is refused with 409 `CONTRACT_CHANGED`."
           },
           "reason": {
-            "$ref": "#/components/schemas/SubscriptionProposalRejectionReason"
+            "type": "string",
+            "maxLength": 200,
+            "description": "Why the version is rejected. An approval refuses it."
           },
           "text": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Notes on the rejection. An approval refuses it."
+          }
+        }
+      },
+      "ContractProjectedLineItem": {
+        "type": "object",
+        "description": "A line item of a projected invoice.",
+        "required": [
+          "contractLineId",
+          "contractVersion",
+          "itemId",
+          "type",
+          "displayName",
+          "description",
+          "periodStart",
+          "periodEnd",
+          "paymentTerm",
+          "quantity",
+          "unitPrice",
+          "subtotal",
+          "upliftFactor"
+        ],
+        "properties": {
+          "contractLineId": {
+            "type": "string"
+          },
+          "contractVersion": {
+            "type": "integer",
+            "description": "The version of the contract the line item is generated from."
+          },
+          "itemId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "fee",
+              "metered"
+            ]
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "periodStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "periodEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "paymentTerm": {
+            "type": "string",
+            "enum": [
+              "in_advance",
+              "in_arrears"
+            ]
+          },
+          "quantity": {
             "type": [
               "string",
               "null"
             ],
-            "maxLength": 2000,
-            "description": "Notes on the rejection, at most 2000 characters. Required when `reason` is `other`. Whitespace around it is trimmed, and a blank value is stored as null. An approval refuses it."
+            "description": "Null on a metered line until its usage is measured."
+          },
+          "unitPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The rate, with the uplift applied. Null on usage priced when it closes."
+          },
+          "subtotal": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null on a metered line until its usage is measured."
+          },
+          "upliftFactor": {
+            "type": "string",
+            "description": "What the line's rate is multiplied by in this window."
+          }
+        }
+      },
+      "ContractProjectedInvoice": {
+        "type": "object",
+        "description": "An invoice the contract would produce. It does not exist yet.",
+        "required": [
+          "invoiceAt",
+          "chargeDate",
+          "dueAt",
+          "paymentTermDays",
+          "currency",
+          "autoCharge",
+          "bankTransferOnly",
+          "autoApproveInvoices",
+          "lineItems"
+        ],
+        "properties": {
+          "invoiceAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the invoice is raised."
+          },
+          "chargeDate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When every line item on the invoice is due, before the payment term."
+          },
+          "dueAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The invoice date plus `paymentTermDays`, at the start of a UTC day."
+          },
+          "paymentTermDays": {
+            "type": "integer",
+            "description": "The larger of the customer's term, else the merchant's, and the days from the invoice date to the charge date."
+          },
+          "currency": {
+            "type": "string"
+          },
+          "autoCharge": {
+            "type": "boolean"
+          },
+          "bankTransferOnly": {
+            "type": "boolean"
+          },
+          "autoApproveInvoices": {
+            "type": "boolean",
+            "description": "Whether the invoice skips DRAFT: the contract's `autoApprove.invoices`."
+          },
+          "lineItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContractProjectedLineItem"
+            }
+          }
+        }
+      },
+      "UserId": {
+        "type": "string",
+        "pattern": "^usr_[a-zA-Z0-9]+$",
+        "description": "Unique identifier for a user"
+      },
+      "User": {
+        "type": "object",
+        "required": [
+          "id",
+          "object",
+          "email",
+          "oryId",
+          "createdAt",
+          "updatedAt",
+          "organizations"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/UserId"
+          },
+          "object": {
+            "type": "string",
+            "enum": [
+              "user"
+            ],
+            "default": "user"
+          },
+          "address": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dateOfBirth": {
+            "type": "string",
+            "format": "date"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "organizations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "$ref": "#/components/schemas/OrganizationId"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "invited",
+                    "active",
+                    "suspended",
+                    "declined"
+                  ]
+                },
+                "roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Roles assigned to the user in this organization."
+                }
+              }
+            }
+          },
+          "oryId": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "COMPANY",
+              "INDIVIDUAL"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -22959,7 +23691,7 @@
       },
       "LineCalculationSourceType": {
         "type": "string",
-        "description": "`interval`: a subscription price interval. `price`: a catalog price. `meter`: a billable metric read directly. `entitlement`: the grant engine's reading of an entitlement. `grant`: a grant. `adjustment`: a subscription adjustment. `line`: another line on the invoice. `storedRow`: a figure the line already stored, with `reason`. `merchant`: an amount a merchant entered. `input` is reserved for a value from a system that is not a meter, with `ref` `name` and `eventId` and `asUsed` `value` and `unit`; nothing produces it yet. An open set, so it is a string rather than an enum: known values are `interval`, `price`, `meter`, `entitlement`, `grant`, `adjustment`, `line`, `storedRow`, `merchant`, and new values may be added."
+        "description": "`interval`: a subscription price interval. `price`: a catalog price. `meter`: a billable metric read directly. `entitlement`: the grant engine's reading of an entitlement. `grant`: a grant. `adjustment`: a subscription adjustment. `line`: another line on the invoice. `contractLine`: the contract line a contract line item is rated from, with `ref` `contractLineId` and `asUsed` `fn`, the contract line's own rate before the uplift on a standard and a volume line alike, and `upliftFactor`; the rate billed is `fn` times `upliftFactor`, which an `uplift` step on the price states. `storedRow`: a figure the line already stored, with `reason`. `creditPool`: the credits a credit line drew from a customer's credit pool, with `ref` `poolId` and `pricingUnitId` and `asUsed` `credits`, `funded`, `overage` and `conversionRate`. `merchant`: an amount a merchant entered. `input` is reserved for a value from a system that is not a meter, with `ref` `name` and `eventId` and `asUsed` `value` and `unit`; nothing produces it yet. An open set, so it is a string rather than an enum: known values are `interval`, `price`, `meter`, `entitlement`, `grant`, `adjustment`, `line`, `contractLine`, `storedRow`, `creditPool`, `merchant`, and new values may be added."
       },
       "LineCalculationStoredRowReason": {
         "type": "string",
@@ -22983,7 +23715,7 @@
           "asUsed": {
             "type": "object",
             "additionalProperties": true,
-            "description": "The values the calculation read from the resource. A `line` source has `amount`, and `unitPrice` where a step read the line's rate."
+            "description": "The values the calculation read from the resource. A `line` source has `amount`, and `unitPrice` where a step read the line's rate. A `contractLine` source has `fn` and `upliftFactor`."
           },
           "reason": {
             "$ref": "#/components/schemas/LineCalculationStoredRowReason"
@@ -23163,8 +23895,11 @@
             "description": "When the calculation ran."
           },
           "subscriptionId": {
-            "type": "string",
-            "description": "The subscription the line belongs to."
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The subscription the line belongs to. Null on a line of an invoice that belongs to a customer."
           },
           "inputs": {
             "$ref": "#/components/schemas/LineCalculationInputs"
@@ -23213,7 +23948,8 @@
           "metricDescription",
           "metricUnit",
           "invoiceDisplayName",
-          "lineItemType"
+          "lineItemType",
+          "credits"
         ],
         "properties": {
           "eventType": {
@@ -23293,7 +24029,7 @@
           },
           "metricUnit": {
             "type": "string",
-            "description": "Measurement unit label. Sample values: 'calls' for API calls, 'GB' for storage, 'hours' for compute time, 'tokens' for LLM tokens, 'charge' for fees"
+            "description": "What quantity counts. Sample values: 'calls' for API calls, 'GB' for storage, 'hours' for compute time, 'tokens' for LLM tokens, 'charge' for fees. On a `credit_overage` line, the short name of the price's pricing unit, such as 'credits': its quantity is credits and its unitPrice is money per credit. On a `credit_draw` line, the metric's unit: its quantity is usage."
           },
           "quantity": {
             "type": "number",
@@ -23317,7 +24053,27 @@
           },
           "unitPrice": {
             "type": "string",
-            "description": "Unit price in decimal dollars"
+            "nullable": true,
+            "description": "Unit price in decimal dollars. `null` on a `credit_draw` line, which draws credits and bills at no rate."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "fee",
+              "metered",
+              "credit_draw",
+              "credit_overage",
+              "manual",
+              "discount",
+              "adjustment"
+            ],
+            "x-speakeasy-unknown-values": "allow",
+            "description": "The kind of the stored line. New values may be added, so treat an unrecognised one as a line of an unknown kind rather than failing. A `credit_draw` line records the credits a credit price drew from the customer's credit pool and bills no money; a `credit_overage` line bills the credits no pool grant could cover."
+          },
+          "credits": {
+            "type": "string",
+            "nullable": true,
+            "description": "Credits a `credit_draw` line draws from the customer's credit pool for its period, as a decimal string. `null` on every other line type."
           },
           "provenance": {
             "$ref": "#/components/schemas/LineProvenance"
@@ -23576,13 +24332,18 @@
             "type": "string",
             "format": "date-time",
             "nullable": true,
-            "description": "When the invoice was issued, in the subscription's effective time (test-clock time on a test clock). Revenue and profitability windows count the invoice by this instant. Null until the invoice is issued."
+            "description": "When the invoice was issued, in its owner's effective time (test-clock time on the subscription's test clock, or for an invoice without one its customer's). Revenue and profitability windows count the invoice by this instant. Null until the invoice is issued."
           },
           "dueAt": {
             "type": "string",
             "format": "date-time",
             "nullable": true,
-            "description": "Payment due date snapshotted at invoice-create time as the issue date + subscription.paymentTermDays, anchored to midnight UTC. Null only for invoices created before this feature shipped (no backfill)."
+            "description": "Payment due date: the issue date plus the invoice's payment term, at midnight UTC. Until the invoice is issued it is provisional and can still move; from issue it is fixed. Null only for invoices created before this field existed (no backfill)."
+          },
+          "paymentTermDays": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Payment term in days (\"Net X\"). On a DRAFT that belongs to a customer, the term set on it with `PATCH /v2/invoices/{id}`, or null when none is set and the invoice follows its customer's or merchant's term. Once issued, the term recorded on it at issue, or null where none was recorded. `dueAt` is the authoritative due date."
           },
           "paymentUrl": {
             "type": "string",
@@ -23660,7 +24421,7 @@
           },
           "subscriptionId": {
             "type": "string",
-            "description": "The subscription ID this invoice belongs to"
+            "description": "The subscription ID this invoice belongs to. Absent on an invoice that belongs to a customer rather than a subscription."
           },
           "customerId": {
             "type": "string",
@@ -23724,7 +24485,6 @@
           "id",
           "merchantId",
           "object",
-          "subscriptionId",
           "customerId",
           "sequenceNumber",
           "status",
@@ -23741,109 +24501,15 @@
           "grandTotal",
           "paidAmount",
           "unpaidAmount",
+          "paymentTermDays",
           "createdAt",
           "updatedAt"
         ]
-      },
-      "UserId": {
-        "type": "string",
-        "pattern": "^usr_[a-zA-Z0-9]+$",
-        "description": "Unique identifier for a user"
-      },
-      "User": {
-        "type": "object",
-        "required": [
-          "id",
-          "object",
-          "email",
-          "oryId",
-          "createdAt",
-          "updatedAt",
-          "organizations"
-        ],
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/UserId"
-          },
-          "object": {
-            "type": "string",
-            "enum": [
-              "user"
-            ],
-            "default": "user"
-          },
-          "address": {
-            "$ref": "#/components/schemas/Address"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "dateOfBirth": {
-            "type": "string",
-            "format": "date"
-          },
-          "email": {
-            "type": "string",
-            "format": "email"
-          },
-          "firstName": {
-            "type": "string"
-          },
-          "lastName": {
-            "type": "string"
-          },
-          "organizations": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "$ref": "#/components/schemas/OrganizationId"
-                },
-                "state": {
-                  "type": "string",
-                  "enum": [
-                    "invited",
-                    "active",
-                    "suspended",
-                    "declined"
-                  ]
-                },
-                "roles": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  },
-                  "description": "Roles assigned to the user in this organization."
-                }
-              }
-            }
-          },
-          "oryId": {
-            "type": "string"
-          },
-          "phone": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string",
-            "enum": [
-              "COMPANY",
-              "INDIVIDUAL"
-            ]
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
       },
       "LineItem": {
         "type": "object",
         "required": [
           "id",
-          "subscriptionId",
           "customerId",
           "type",
           "status",
@@ -23853,6 +24519,7 @@
           "periodEnd",
           "invoiceAt",
           "unitPrice",
+          "source",
           "createdAt",
           "updatedAt"
         ],
@@ -23863,7 +24530,36 @@
           },
           "subscriptionId": {
             "type": "string",
-            "description": "The subscription this line item belongs to"
+            "description": "The subscription this line item belongs to. Absent on a line with no subscription."
+          },
+          "source": {
+            "title": "LineItemSource",
+            "type": "object",
+            "description": "Where this line item came from: its subscription, a version of its contract, or a manual line. A manual line added to a subscription has the subscription as its source.",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "title": "LineItemSourceType",
+                "type": "string",
+                "enum": [
+                  "subscription",
+                  "contract",
+                  "manual"
+                ],
+                "x-speakeasy-unknown-values": "allow",
+                "description": "`subscription` for a line of a subscription, `contract` for a line generated from a contract, `manual` for a manual line on a contract line or on a customer alone. More values may be added."
+              },
+              "id": {
+                "type": "string",
+                "description": "The subscription or contract ID. On a `manual` line, the contract ID when the line was added to a contract line, else absent."
+              },
+              "version": {
+                "type": "integer",
+                "description": "The contract version the line was generated from. Present only when `type` is `contract`."
+              }
+            }
           },
           "customerId": {
             "type": "string",
@@ -23889,11 +24585,14 @@
             "enum": [
               "fee",
               "metered",
+              "credit_draw",
+              "credit_overage",
               "manual",
               "discount",
               "adjustment"
             ],
-            "description": "The type of line item. 'discount' and 'adjustment' line items have negative subtotal/total amounts: 'discount' is a grant discount, 'adjustment' is a discount agreed on the subscription."
+            "x-speakeasy-unknown-values": "allow",
+            "description": "The type of line item. New values may be added, so treat an unrecognised one as a line of an unknown kind rather than failing. 'credit_draw' records the credits a credit price drew from the customer's credit pool and bills no money. 'credit_overage' bills the credits of its credit_draw line that no pool grant could cover. 'discount' and 'adjustment' line items have negative subtotal/total amounts: 'discount' is a grant discount, 'adjustment' is a discount agreed on the subscription."
           },
           "status": {
             "type": "string",
@@ -23944,12 +24643,18 @@
           },
           "unitPrice": {
             "type": "string",
-            "description": "Price per unit in invoice currency"
+            "nullable": true,
+            "description": "Price per unit in invoice currency. Null on a `credit_draw` line, which draws credits and bills at no rate. A `credit_overage` line reports 0 until its invoice closes, then the rate that bills the overage"
           },
           "meteredQuantity": {
             "type": "string",
             "nullable": true,
             "description": "Raw metered usage. Null for fee/manual lines"
+          },
+          "credits": {
+            "type": "string",
+            "nullable": true,
+            "description": "Credits a `credit_draw` line draws from the customer's credit pool for its period, as a decimal string. `null` on every other line type."
           },
           "usageDiscountIds": {
             "type": "array",
@@ -24079,12 +24784,22 @@
         "properties": {
           "subscriptionId": {
             "type": "string",
-            "description": "The subscription ID. Exactly one of subscriptionId or invoiceId must be provided."
+            "description": "The subscription ID. Exactly one of subscriptionId, contractLineId, customerId or invoiceId must be provided."
+          },
+          "contractLineId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A line of one of your contracts, for a correction or a back-bill on that line. The contract and its version in force are read from it, and the line is in the contract's currency. Exactly one of subscriptionId, contractLineId, customerId or invoiceId must be provided."
+          },
+          "customerId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A customer of your merchant, for a line that belongs to the customer only, with no subscription. Exactly one of subscriptionId, contractLineId, customerId or invoiceId must be provided."
           },
           "invoiceId": {
             "type": "string",
             "pattern": "^inv_[a-zA-Z0-9]+$",
-            "description": "The invoice ID to attach this item directly to. Exactly one of subscriptionId or invoiceId must be provided. The invoice must be in ACTIVE or CLOSING state."
+            "description": "The invoice ID to attach this item directly to. Exactly one of subscriptionId, contractLineId, customerId or invoiceId must be provided. The invoice must be ACTIVE or CLOSING; any other status is refused with 409."
           },
           "displayName": {
             "type": "string",
@@ -24102,7 +24817,7 @@
             "type": "string",
             "minLength": 3,
             "maxLength": 3,
-            "description": "ISO 4217 currency code (e.g., USD). Must match the subscription or invoice currency."
+            "description": "ISO 4217 currency code (e.g., USD). Must match the subscription, contract or invoice currency. A line with customerId is invoiced in this currency."
           },
           "quantity": {
             "type": "number",
@@ -24995,7 +25710,7 @@
           },
           "amount": {
             "type": "string",
-            "description": "Total amount of invoices in this category in dollars, including tax"
+            "description": "Total amount of invoices in this category in dollars, including tax. An invoice with status `ISSUED` or `PAYMENT_FAILED` that the connected accounting system shows part-paid splits between two categories: its paid part in `paid`, the rest in `outstanding`. Counts follow status, so it is counted once, in `outstanding`."
           }
         }
       },
@@ -25070,11 +25785,11 @@
         "properties": {
           "groupKey": {
             "type": "string",
-            "description": "Unique identifier for the group (e.g. plan ID, or 'other')"
+            "description": "Unique identifier for the group: a plan ID, 'none' for invoices with no plan, or 'other'"
           },
           "groupLabel": {
             "type": "string",
-            "description": "Human-readable label for the group (e.g. plan name)"
+            "description": "Human-readable label for the group: a plan name, 'No plan', or 'Other'"
           },
           "revenue": {
             "type": "string",
@@ -25143,11 +25858,11 @@
         "properties": {
           "groupKey": {
             "type": "string",
-            "description": "Unique identifier for the group (e.g. plan ID, or 'other')"
+            "description": "Unique identifier for the group: a plan ID, 'none' for invoices with no plan, or 'other'"
           },
           "groupLabel": {
             "type": "string",
-            "description": "Human-readable label for the group (e.g. plan name)"
+            "description": "Human-readable label for the group: a plan name, 'No plan', or 'Other'"
           },
           "outstanding": {
             "$ref": "#/components/schemas/InvoiceCategorySummary"
@@ -25210,7 +25925,7 @@
           },
           "netRevenue": {
             "type": "string",
-            "description": "Revenue: what was billed in the period, excluding tax, in units of the currency. On the default issue-date basis it is recognised when each invoice is issued; with periodBasis=billingPeriod, each invoice line counts in the period it bills, and a refund splits across its invoice's lines. An invoice counts whether it was since paid, is still outstanding, failed payment or was written off, less non-voided refunds. It is billings, not cash collected: what customers still owe is invoices.outstanding, including tax, and payment-link collections are under payments. Omitted when groupBy=currency is active."
+            "description": "Revenue: what was billed in the period, excluding tax, in units of the currency. On the default issue-date basis it is recognised when each invoice is issued; with periodBasis=billingPeriod, each invoice line counts in the period it bills, and a refund splits across its invoice's lines. An invoice counts whether it was since paid, is still outstanding, failed payment or was written off, less non-voided refunds, with or without a subscription, in the invoice's own currency. It is billings, not cash collected: what customers still owe is invoices.outstanding, including tax, and payment-link collections are under payments. Omitted when groupBy=currency is active."
           },
           "totalRefunds": {
             "type": "string",
@@ -25293,11 +26008,11 @@
           "count": {
             "type": "integer",
             "minimum": 0,
-            "description": "Number of invoices with an amount due above zero. A credit invoice, or one whose amount due rounds to zero, is not counted."
+            "description": "Number of invoices whose printed amount due is above zero, whatever the accounting system shows paid. A credit invoice, or one whose amount due rounds to zero, is not counted."
           },
           "amount": {
             "type": "string",
-            "description": "Total amount due in major units of the currency, in its decimal places"
+            "description": "Total amount due in major units of the currency, in its decimal places, less what the connected accounting system shows paid"
           }
         }
       },
@@ -25315,11 +26030,11 @@
           "count": {
             "type": "integer",
             "minimum": 0,
-            "description": "Number of unpaid invoices with an amount due above zero. A credit invoice, or one whose amount due rounds to zero, is not counted."
+            "description": "Number of unpaid invoices whose printed amount due is above zero, whatever the accounting system shows paid. A credit invoice, or one whose amount due rounds to zero, is not counted."
           },
           "amount": {
             "type": "string",
-            "description": "Total amount due in major units of the currency, in its decimal places (for example \"123.00\"). Negative when credits exceed what is owed."
+            "description": "Total amount due in major units of the currency, in its decimal places (for example \"123.00\"), less what the connected accounting system shows paid. Negative when credits exceed what is owed."
           },
           "awaitingPayment": {
             "allOf": [
@@ -25343,7 +26058,7 @@
                 "$ref": "#/components/schemas/AccountFigure"
               }
             ],
-            "description": "Unpaid invoices past their due date: status `ISSUED` or `PAYMENT_FAILED`, no automatic retry still scheduled, and a due date before the start of today, UTC. Today is the subscription's test clock when test clocks are enabled. Overlaps `awaitingPayment` and `paymentFailed` and is a subset of neither, so do not add it to them or subtract it from them. A credit invoice is never overdue, so the amount can exceed the total `amount`."
+            "description": "Unpaid invoices past their due date: status `ISSUED` or `PAYMENT_FAILED`, no automatic retry still scheduled, and a due date before the start of today, UTC. Today is the invoice's test clock when test clocks are enabled: its subscription's, or its customer's for an invoice with no subscription. Overlaps `awaitingPayment` and `paymentFailed` and is a subset of neither, so do not add it to them or subtract it from them. A credit invoice is never overdue, so the amount can exceed the total `amount`."
           }
         }
       },
@@ -26943,9 +27658,10 @@
         "enum": [
           "salesforce",
           "netsuite",
-          "accountsiq"
+          "accountsiq",
+          "xero"
         ],
-        "description": "External provider a merchant can connect at the tenant level. `netsuite` and `accountsiq` are returned on reads wherever a connection exists, but connecting them is accepted only in local and development environments; elsewhere the connect request is refused with 404."
+        "description": "External provider a merchant can connect at the tenant level. `netsuite`, `accountsiq` and `xero` are returned on reads wherever a connection exists, but connecting them is accepted only in local and development environments; elsewhere the connect request is refused with 404. `xero` is connected and disconnected only through the Xero sign-in: this API refuses it with 409 (`XERO_SIGN_IN_ONLY`)."
       },
       "MerchantIntegrationId": {
         "type": "string",

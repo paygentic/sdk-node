@@ -4,6 +4,10 @@
 
 import * as z from "zod/v3";
 import { remap as remap$ } from "../../lib/primitives.js";
+import { safeParse } from "../../lib/schemas.js";
+import { ClosedEnum } from "../../types/enums.js";
+import { Result as SafeParseResult } from "../../types/fp.js";
+import { SDKValidationError } from "../errors/sdkvalidationerror.js";
 
 export type UpdateItemRequestBody = {
   name?: string | undefined;
@@ -24,6 +28,33 @@ export type UpdateItemRequest = {
    */
   id: string;
   requestBody: UpdateItemRequestBody;
+};
+
+export const UpdateItemStatus = {
+  Scheduled: "scheduled",
+  Active: "active",
+} as const;
+export type UpdateItemStatus = ClosedEnum<typeof UpdateItemStatus>;
+
+export type Contract = {
+  id?: string | undefined;
+  status?: UpdateItemStatus | undefined;
+};
+
+export type UpdateItemDetails = {
+  /**
+   * ITEM_IN_LIVE_CONTRACT when a live contract's line uses the item.
+   */
+  code?: string | undefined;
+  itemId?: string | undefined;
+  /**
+   * How many live contracts use the item.
+   */
+  count?: number | undefined;
+  /**
+   * Up to five of the live contracts that use the item.
+   */
+  contracts?: Array<Contract> | undefined;
 };
 
 /** @internal */
@@ -79,5 +110,52 @@ export function updateItemRequestToJSON(
 ): string {
   return JSON.stringify(
     UpdateItemRequest$outboundSchema.parse(updateItemRequest),
+  );
+}
+
+/** @internal */
+export const UpdateItemStatus$inboundSchema: z.ZodNativeEnum<
+  typeof UpdateItemStatus
+> = z.nativeEnum(UpdateItemStatus);
+
+/** @internal */
+export const Contract$inboundSchema: z.ZodType<
+  Contract,
+  z.ZodTypeDef,
+  unknown
+> = z.object({
+  id: z.string().optional(),
+  status: UpdateItemStatus$inboundSchema.optional(),
+});
+
+export function contractFromJSON(
+  jsonString: string,
+): SafeParseResult<Contract, SDKValidationError> {
+  return safeParse(
+    jsonString,
+    (x) => Contract$inboundSchema.parse(JSON.parse(x)),
+    `Failed to parse 'Contract' from JSON`,
+  );
+}
+
+/** @internal */
+export const UpdateItemDetails$inboundSchema: z.ZodType<
+  UpdateItemDetails,
+  z.ZodTypeDef,
+  unknown
+> = z.object({
+  code: z.string().optional(),
+  itemId: z.string().optional(),
+  count: z.number().int().optional(),
+  contracts: z.array(z.lazy(() => Contract$inboundSchema)).optional(),
+});
+
+export function updateItemDetailsFromJSON(
+  jsonString: string,
+): SafeParseResult<UpdateItemDetails, SDKValidationError> {
+  return safeParse(
+    jsonString,
+    (x) => UpdateItemDetails$inboundSchema.parse(JSON.parse(x)),
+    `Failed to parse 'UpdateItemDetails' from JSON`,
   );
 }

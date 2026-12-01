@@ -6,13 +6,17 @@ import * as z from "zod/v3";
 import { safeParse } from "../lib/schemas.js";
 import { Result as SafeParseResult } from "../types/fp.js";
 import {
+  CreditPoolLedgerDrawdown,
+  CreditPoolLedgerDrawdown$inboundSchema,
+} from "./creditpoolledgerdrawdown.js";
+import {
   CreditPoolLedgerPeriod,
   CreditPoolLedgerPeriod$inboundSchema,
 } from "./creditpoolledgerperiod.js";
 import { SDKValidationError } from "./errors/sdkvalidationerror.js";
 
 /**
- * A rollup of ledger activity over one calendar-aligned period.
+ * A rollup of ledger activity over one calendar-aligned period, a sampled view: committed entries plus the estimated draw of the unsettled periods it overlaps.
  */
 export type CreditPoolLedgerBucket = {
   /**
@@ -20,11 +24,11 @@ export type CreditPoolLedgerBucket = {
    */
   period: CreditPoolLedgerPeriod;
   /**
-   * Pool's total balance at `period.from`.
+   * Pool's balance at the end of the bucket before this one, or the window's `startingBalance` for the first.
    */
   startingBalance: number;
   /**
-   * Pool's total balance at `period.to`.
+   * Pool's balance at `period.to`. On an `estimated` bucket it includes the estimated draws.
    */
   endingBalance: number;
   /**
@@ -32,21 +36,29 @@ export type CreditPoolLedgerBucket = {
    */
   incremented: number;
   /**
-   * Net credits drawn down during this period from `decrement` entries (negative or zero). Zero when excluded by an `entryType` filter.
+   * Net credits drawn down during this period: `decrement` entries plus the change in the estimated draw since the bucket before. Negative, or positive when a metric fell. The buckets of one open period add up to its cost so far. Zero when excluded by an `entryType` filter.
    */
   decremented: number;
   /**
-   * Net credits removed during this period from `void` entries (negative or zero). Zero when excluded by an `entryType` filter.
+   * Net credits removed during this period by voids: `void` entries plus the change in what voided grants still hold while their void is an estimate, since the bucket before. Negative, or positive when later usage draws an estimated void down. Zero when excluded by an `entryType` filter.
    */
   voided: number;
   /**
-   * Net credits removed during this period from `expiration` entries (negative or zero). Zero when excluded by an `entryType` filter.
+   * Net credits removed during this period by expiries: `expiration` entries plus the change in what expired grants still hold while their expiry is an estimate, since the bucket before. Negative, or positive when later usage draws an estimated expiry down. Zero when excluded by an `entryType` filter.
    */
   expired: number;
   /**
    * Number of ledger entries (after any `entryType` filter) that fell within this period.
    */
   entryCount: number;
+  /**
+   * Per price, the estimated draw of the unsettled periods this bucket overlaps, cumulative from each period's start to the bucket's end. Empty when no period is unsettled here. An `entryType` filter does not narrow it.
+   */
+  drawdown: Array<CreditPoolLedgerDrawdown>;
+  /**
+   * True when the bucket overlaps an unsettled billed period, or an estimated void or expiry moved its balance.
+   */
+  estimated: boolean;
 };
 
 /** @internal */
@@ -63,6 +75,8 @@ export const CreditPoolLedgerBucket$inboundSchema: z.ZodType<
   voided: z.number(),
   expired: z.number(),
   entryCount: z.number().int(),
+  drawdown: z.array(CreditPoolLedgerDrawdown$inboundSchema),
+  estimated: z.boolean(),
 });
 
 export function creditPoolLedgerBucketFromJSON(

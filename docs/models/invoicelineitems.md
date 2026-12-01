@@ -26,10 +26,11 @@ let value: InvoiceLineItems = {
       totalAmount: "<value>",
       totalPrice: "<value>",
       totalTax: "<value>",
-      unitPrice: "<value>",
+      unitPrice: null,
+      credits: "<value>",
     },
   ],
-  totalCount: 8408,
+  totalCount: 438125,
 };
 ```
 

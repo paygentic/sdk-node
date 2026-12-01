@@ -1548,7 +1548,7 @@ workflows:
           - condition: $response.header.Content-Type == application/json
           - context: $response.body
             condition: |
-              {"id":"<id>","object":"invoice","autoApprove":true,"billingAnchor":"2026-09-05T07:35:48.967Z","billingCadence":"<value>","createdAt":"2026-05-07T17:21:44.913Z","currency":"Syrian Pound","gracePeriodEnd":"2026-09-09T07:32:58.606Z","grandTotal":"<value>","itemCount":618603,"merchantId":"<id>","paidAmount":"<value>","periodEnd":"2025-03-26T10:35:15.865Z","periodStart":"2026-12-13T23:28:43.227Z","sequenceNumber":649898,"status":"ACTIVE","subscriptionId":"<id>","customerId":"<id>","subtotal":"<value>","totalTax":"<value>","unpaidAmount":"<value>","updatedAt":"2025-01-05T14:26:49.311Z"}
+              {"id":"<id>","object":"invoice","autoApprove":true,"billingAnchor":"2026-09-05T07:35:48.967Z","billingCadence":"<value>","createdAt":"2026-05-07T17:21:44.913Z","currency":"Syrian Pound","gracePeriodEnd":"2026-09-09T07:32:58.606Z","grandTotal":"<value>","itemCount":618603,"merchantId":"<id>","paidAmount":"<value>","paymentTermDays":892625,"periodEnd":"2025-03-26T10:35:15.865Z","periodStart":"2026-12-13T23:28:43.227Z","sequenceNumber":649898,"status":"ACTIVE","customerId":"<id>","subtotal":"<value>","totalTax":"<value>","unpaidAmount":"<value>","updatedAt":"2025-01-05T14:26:49.311Z"}
             type: simple
     x-speakeasy-test-group: Invoices V2
     x-speakeasy-test-rebuild: true
@@ -2754,7 +2754,7 @@ workflows:
           - condition: $response.header.Content-Type == application/json
           - context: $response.body
             condition: |
-              {"object":"list","data":[{"id":"<id>","subscriptionId":"<id>","customerId":"<id>","type":"metered","status":"invoiced","displayName":"Ruthe20","currency":"Tenge","periodStart":"2026-09-04T02:49:10.376Z","periodEnd":"2026-09-15T08:12:34.337Z","invoiceAt":"2024-10-05T12:55:27.688Z","unitPrice":"<value>","createdAt":"2024-05-18T12:29:19.850Z","updatedAt":"2024-07-26T23:40:10.281Z"}],"totalCount":585166,"summary":{"feeSubtotal":"<value>","meteredEstimatedSubtotal":"<value>","currency":"Swedish Krona"}}
+              {"object":"list","data":[{"id":"<id>","subscriptionId":"<id>","source":{"type":"contract"},"customerId":"<id>","type":"metered","status":"invoiced","displayName":"Ruthe20","currency":"Tenge","periodStart":"2026-09-04T02:49:10.376Z","periodEnd":"2026-09-15T08:12:34.337Z","invoiceAt":"2024-10-05T12:55:27.688Z","unitPrice":"<value>","createdAt":"2024-05-18T12:29:19.850Z","updatedAt":"2024-07-26T23:40:10.281Z"}],"totalCount":585166,"summary":{"feeSubtotal":"<value>","meteredEstimatedSubtotal":"<value>","currency":"Swedish Krona"}}
             type: simple
     x-speakeasy-test-group: Invoices V2
     x-speakeasy-test-rebuild: true
@@ -2774,7 +2774,7 @@ workflows:
           - condition: $response.header.Content-Type == application/json
           - context: $response.body
             condition: |
-              {"id":"<id>","subscriptionId":"<id>","customerId":"<id>","type":"discount","status":"pending","displayName":"Roscoe_Haag","currency":"Belize Dollar","periodStart":"2025-06-18T03:33:03.362Z","periodEnd":"2025-11-09T02:25:51.382Z","invoiceAt":"2024-04-26T04:27:52.258Z","unitPrice":"<value>","createdAt":"2025-10-18T18:51:06.413Z","updatedAt":"2025-04-29T04:46:04.080Z"}
+              {"id":"<id>","source":{"type":"manual"},"customerId":"<id>","type":"discount","status":"pending","displayName":"Roscoe_Haag","currency":"Belize Dollar","periodStart":"2025-06-18T03:33:03.362Z","periodEnd":"2025-11-09T02:25:51.382Z","invoiceAt":"2024-04-26T04:27:52.258Z","unitPrice":"<value>","createdAt":"2025-10-18T18:51:06.413Z","updatedAt":"2025-04-29T04:46:04.080Z"}
             type: simple
     x-speakeasy-test-group: Invoices V2
     x-speakeasy-test-rebuild: true
@@ -4103,7 +4103,7 @@ workflows:
           - condition: $response.header.Content-Type == application/json
           - context: $response.body
             condition: |
-              {"object":"list","data":[{"id":"<id>","object":"invoice","autoApprove":true,"billingAnchor":"2024-07-14T15:06:20.499Z","billingCadence":"<value>","createdAt":"2024-01-30T09:51:19.136Z","currency":"Chilean Peso","gracePeriodEnd":"2024-10-15T16:20:16.770Z","grandTotal":"<value>","itemCount":335115,"merchantId":"<id>","paidAmount":"<value>","periodEnd":"2025-01-05T18:28:04.048Z","periodStart":"2025-05-12T00:16:31.667Z","sequenceNumber":665138,"status":"ACTIVE","subscriptionId":"<id>","customerId":"<id>","subtotal":"<value>","totalTax":"<value>","unpaidAmount":"<value>","updatedAt":"2024-07-03T06:52:43.056Z"}],"pagination":{"limit":225843,"offset":923789,"total":310432}}
+              {"object":"list","data":[{"id":"<id>","object":"invoice","autoApprove":true,"billingAnchor":"2024-07-14T15:06:20.499Z","billingCadence":"<value>","createdAt":"2024-01-30T09:51:19.136Z","currency":"Chilean Peso","gracePeriodEnd":"2024-10-15T16:20:16.770Z","grandTotal":"<value>","itemCount":335115,"merchantId":"<id>","paidAmount":"<value>","paymentTermDays":300723,"periodEnd":"2025-01-05T18:28:04.048Z","periodStart":"2025-05-12T00:16:31.667Z","sequenceNumber":665138,"status":"ACTIVE","subscriptionId":"<id>","customerId":"<id>","subtotal":"<value>","totalTax":"<value>","unpaidAmount":"<value>","updatedAt":"2024-07-03T06:52:43.056Z"}],"pagination":{"limit":225843,"offset":923789,"total":310432}}
             type: simple
     x-speakeasy-test-group: Invoices V2
     x-speakeasy-test-rebuild: true
@@ -4124,7 +4124,7 @@ workflows:
           - condition: $response.header.Content-Type == application/json
           - context: $response.body
             condition: |
-              {"method":"out_of_band","invoice":{"id":"<id>","object":"invoice","autoApprove":false,"billingAnchor":"2026-04-20T15:11:37.980Z","billingCadence":"<value>","createdAt":"2025-09-18T18:41:38.580Z","currency":"Canadian Dollar","gracePeriodEnd":"2024-03-27T18:33:53.717Z","grandTotal":"<value>","itemCount":897342,"merchantId":"<id>","paidAmount":"<value>","periodEnd":"2024-10-27T17:38:03.992Z","periodStart":"2025-03-12T10:01:07.889Z","sequenceNumber":298656,"status":"PAID","subscriptionId":"<id>","customerId":"<id>","subtotal":"<value>","totalTax":"<value>","unpaidAmount":"<value>","updatedAt":"2025-05-14T21:56:11.351Z"}}
+              {"method":"out_of_band","invoice":{"id":"<id>","object":"invoice","autoApprove":false,"billingAnchor":"2026-04-20T15:11:37.980Z","billingCadence":"<value>","createdAt":"2025-09-18T18:41:38.580Z","currency":"Canadian Dollar","gracePeriodEnd":"2024-03-27T18:33:53.717Z","grandTotal":"<value>","itemCount":897342,"merchantId":"<id>","paidAmount":"<value>","paymentTermDays":132308,"periodEnd":"2024-10-27T17:38:03.992Z","periodStart":"2025-03-12T10:01:07.889Z","sequenceNumber":298656,"status":"PAID","subscriptionId":"<id>","customerId":"<id>","subtotal":"<value>","totalTax":"<value>","unpaidAmount":"<value>","updatedAt":"2025-05-14T21:56:11.351Z"}}
             type: simple
     x-speakeasy-test-group: Invoices V2
     x-speakeasy-test-rebuild: true
@@ -4483,7 +4483,7 @@ workflows:
           - condition: $response.header.Content-Type == application/json
           - context: $response.body
             condition: |
-              {"id":"<id>","object":"creditPool","customerId":"<id>","pricingUnitId":"<id>","createdAt":"2024-07-07T18:26:17.469Z","updatedAt":"2026-08-29T23:58:24.464Z"}
+              {"id":"<id>","object":"creditPool","customerId":"<id>","pricingUnitId":"<id>","createdAt":"2024-07-07T18:26:17.469Z","updatedAt":"2026-08-29T23:58:24.464Z","balance":{"asOf":"2024-07-07T18:26:17.469Z","committed":8868.61,"estimate":7618.2,"balance":6329.97}}
             type: simple
     x-speakeasy-test-group: CreditPools
     x-speakeasy-test-rebuild: true
@@ -4556,7 +4556,7 @@ workflows:
           - condition: $response.header.Content-Type == application/json
           - context: $response.body
             condition: |
-              {"startingBalance":7380.75,"endingBalance":2251.8,"entries":[{"id":"<id>","object":"ledgerEntry","entryType":"void","ledgerSequenceNumber":591942,"at":"2026-10-15T13:19:43.778Z","amount":7166.8,"startingBalance":6330.37,"endingBalance":9839.95,"grant":{"id":"<id>","expiresAt":"2025-03-07T19:20:33.105Z","conversionRate":"<value>"}}],"pagination":{"limit":324810,"offset":516218,"total":5417}}
+              {"startingBalance":7380.75,"endingBalance":2251.8,"entries":[{"id":"<id>","object":"ledgerEntry","entryType":"void","ledgerSequenceNumber":591942,"at":"2026-10-15T13:19:43.778Z","amount":7166.8,"startingBalance":6330.37,"endingBalance":9839.95,"grant":{"id":"<id>","expiresAt":"2025-03-07T19:20:33.105Z","conversionRate":"<value>"},"price":{"id":"<id>"},"features":[{"id":"<id>","key":"<key>","name":"<value>"}],"quantity":5081.52,"reverses":"<value>"}],"pagination":{"limit":324810,"offset":516218,"total":5417}}
             type: simple
     x-speakeasy-test-group: CreditPools
     x-speakeasy-test-rebuild: true
@@ -4581,4 +4581,136 @@ workflows:
               {"object":"grant_purchase","invoiceId":"<id>","poolId":"<id>","grantAmount":3809.03,"price":"139.89","currency":"CFP Franc","paymentSessions":[{"url":"https://smug-receptor.com"}]}
             type: simple
     x-speakeasy-test-group: CreditPools
+    x-speakeasy-test-rebuild: true
+  - workflowId: createContract
+    steps:
+      - stepId: test
+        operationId: createContract
+        requestBody:
+          contentType: application/json
+          payload:
+            autoApprove:
+              contract: false
+              invoices: true
+            autoCharge: false
+            bankTransferOnly: false
+            contractEnd: "2026-08-18T07:23:51.135Z"
+            contractStart: "2024-08-09T00:47:00.696Z"
+            currency: Baht
+            customerId: <id>
+            lines: []
+            name: <value>
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.header.Content-Type == application/json
+          - context: $response.body
+            condition: |
+              {"id":"<id>","object":"contract","merchantId":"<id>","customerId":"<id>","currency":"Syrian Pound","status":"rejected","createdAt":"2025-07-22T11:18:40.029Z","externalReference":{"provider":"<value>","externalId":"<id>"},"name":"<value>","contractStart":"2025-04-25T06:04:49.085Z","contractEnd":"2024-03-01T03:27:45.784Z","billingAnchor":"2025-03-22T01:25:28.885Z","billingStartsAt":"2024-09-25T17:57:01.038Z","upliftPercent":"<value>","note":"<value>","autoCharge":false,"bankTransferOnly":false,"autoApprove":{"contract":false,"invoices":true},"terminatedAt":"2026-02-19T20:51:34.719Z","terminationReason":"<value>","lines":[],"updatedAt":"2024-01-01T20:53:42.566Z","createdByPrincipalId":"<id>","pendingChange":{"name":"<value>","contractStart":"2025-01-29T05:49:12.977Z","contractEnd":"2025-10-09T13:29:58.297Z","billingAnchor":"2025-04-30T01:12:32.654Z","billingStartsAt":"2025-04-29T13:42:12.383Z","upliftPercent":"<value>","note":"<value>","autoCharge":true,"bankTransferOnly":true,"autoApprove":{"contract":false,"invoices":true},"terminatedAt":null,"terminationReason":"<value>","lines":[{"id":"<id>","itemId":"<id>","billableMetricId":"<id>","copiedFromPriceId":"<id>","price":{"model":"Silverado","properties":{}},"quantity":"<value>","billingCadence":"<value>","paymentTerm":"in_advance","billDate":"2024-09-14T06:36:07.918Z","startDate":"2026-04-16T21:41:16.022Z","endDate":"2025-12-24T18:10:46.440Z","billingAnchor":"2025-10-29T06:20:02.224Z","invoiceOffsetDays":816118,"featureId":"<id>","entitlementTemplate":{"key":"<value>"},"invoiceDisplayName":"<value>","description":"lowball boo metabolise marketplace","invoiceDisplayGroup":"<value>","rateType":"proportion","supplyScope":"OUTSIDE_SCOPE","outsideScopeLabel":"<value>"}],"updatedAt":"2026-02-28T03:02:05.750Z","createdByPrincipalId":"<id>"},"decidedAt":null,"decidedByPrincipalId":"<id>","rejectReason":null,"rejectText":"<value>"}
+            type: simple
+    x-speakeasy-test-group: Contracts
+    x-speakeasy-test-rebuild: true
+  - workflowId: listContracts
+    steps:
+      - stepId: test
+        operationId: listContracts
+        parameters:
+          - name: limit
+            in: query
+            value: 50
+          - name: offset
+            in: query
+            value: 0
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.header.Content-Type == application/json
+          - context: $response.body
+            condition: |
+              {"data":[{"id":"<id>","object":"contract","merchantId":"<id>","customerId":"<id>","currency":"Danish Krone","status":"draft","createdAt":"2026-04-15T02:09:25.007Z","externalReference":{"provider":"<value>","externalId":"<id>"},"name":"<value>","contractStart":"2026-06-04T08:37:54.389Z","contractEnd":"2025-02-13T01:09:00.936Z","billingAnchor":"2026-04-05T13:59:34.257Z","billingStartsAt":"2026-11-03T09:54:56.872Z","upliftPercent":"<value>","note":"<value>","autoCharge":true,"bankTransferOnly":true,"autoApprove":{"contract":false,"invoices":true},"terminatedAt":"2026-01-16T12:33:15.613Z","terminationReason":"<value>","lines":[{"id":"<id>","itemId":"<id>","billableMetricId":"<id>","copiedFromPriceId":"<id>","price":{"model":"Impala","properties":{"key":"<value>","key1":"<value>"}},"quantity":"<value>","billingCadence":"<value>","paymentTerm":"in_advance","billDate":"2025-04-16T12:29:23.362Z","startDate":"2025-10-20T17:40:09.792Z","endDate":null,"billingAnchor":"2024-02-07T19:21:27.676Z","invoiceOffsetDays":261808,"featureId":"<id>","entitlementTemplate":{"key":"<value>"},"invoiceDisplayName":"<value>","description":"militate ah recovery","invoiceDisplayGroup":"<value>","rateType":"amount","supplyScope":"IN_SCOPE","outsideScopeLabel":"<value>"}],"updatedAt":"2026-01-03T20:15:53.212Z","createdByPrincipalId":null,"pendingChange":{"name":"<value>","contractStart":"2024-01-30T14:09:28.696Z","contractEnd":"2024-01-05T04:53:01.447Z","billingAnchor":"2026-09-07T11:21:22.677Z","billingStartsAt":"2025-03-09T01:09:45.589Z","upliftPercent":"<value>","note":"<value>","autoCharge":true,"bankTransferOnly":false,"autoApprove":{"contract":false,"invoices":true},"terminatedAt":"2024-08-04T00:00:29.035Z","terminationReason":"<value>","lines":[{"id":"<id>","itemId":"<id>","billableMetricId":"<id>","copiedFromPriceId":"<id>","price":{"model":"Impala","properties":{"key":"<value>","key1":"<value>"}},"quantity":"<value>","billingCadence":"<value>","paymentTerm":"in_advance","billDate":"2025-04-16T12:29:23.362Z","startDate":"2025-10-20T17:40:09.792Z","endDate":null,"billingAnchor":"2024-02-07T19:21:27.676Z","invoiceOffsetDays":261808,"featureId":"<id>","entitlementTemplate":{"key":"<value>"},"invoiceDisplayName":"<value>","description":"militate ah recovery","invoiceDisplayGroup":"<value>","rateType":"amount","supplyScope":"IN_SCOPE","outsideScopeLabel":"<value>"}],"updatedAt":"2025-08-21T05:50:01.477Z","createdByPrincipalId":"<id>"},"decidedAt":"2026-03-06T00:35:16.461Z","decidedByPrincipalId":"<id>","rejectReason":null,"rejectText":"<value>"}],"pagination":{"limit":75857,"offset":545078,"total":130230}}
+            type: simple
+    x-speakeasy-test-group: Contracts
+    x-speakeasy-test-rebuild: true
+  - workflowId: getContract
+    steps:
+      - stepId: test
+        operationId: getContract
+        parameters:
+          - name: id
+            in: path
+            value: <id>
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.header.Content-Type == application/json
+          - context: $response.body
+            condition: |
+              {"id":"<id>","object":"contract","merchantId":"<id>","customerId":"<id>","currency":"Denar","status":"draft","createdAt":"2026-08-24T21:28:02.750Z","externalReference":{"provider":"<value>","externalId":"<id>"},"name":"<value>","contractStart":"2025-10-10T21:28:18.130Z","contractEnd":"2024-12-10T04:29:21.787Z","billingAnchor":"2025-05-18T11:02:35.342Z","billingStartsAt":"2025-08-15T09:52:35.949Z","upliftPercent":"<value>","note":"<value>","autoCharge":false,"bankTransferOnly":true,"autoApprove":{"contract":true,"invoices":true},"terminatedAt":"2026-09-24T00:57:33.670Z","terminationReason":"<value>","lines":[{"id":"<id>","itemId":null,"billableMetricId":"<id>","copiedFromPriceId":"<id>","price":{"model":"Charger","properties":{"key":"<value>","key1":"<value>"}},"quantity":"<value>","billingCadence":"<value>","paymentTerm":"in_arrears","billDate":"2024-07-19T22:32:33.556Z","startDate":"2024-12-07T17:05:20.336Z","endDate":"2026-07-27T04:58:32.977Z","billingAnchor":"2025-07-12T04:44:49.474Z","invoiceOffsetDays":53292,"featureId":"<id>","entitlementTemplate":{"key":"<value>","key1":"<value>"},"invoiceDisplayName":"<value>","description":"who geez sympathetically innocently save hold under fess","invoiceDisplayGroup":"<value>","rateType":"proportion","supplyScope":"IN_SCOPE","outsideScopeLabel":"<value>"}],"updatedAt":"2024-02-07T23:39:41.048Z","createdByPrincipalId":"<id>","pendingChange":{"name":"<value>","contractStart":"2026-03-12T00:58:14.042Z","contractEnd":"2025-02-11T00:41:14.644Z","billingAnchor":"2025-04-16T01:05:00.476Z","billingStartsAt":"2025-09-03T20:08:42.089Z","upliftPercent":"<value>","note":"<value>","autoCharge":false,"bankTransferOnly":true,"autoApprove":{"contract":true,"invoices":true},"terminatedAt":"2025-02-15T08:22:03.594Z","terminationReason":"<value>","lines":[],"updatedAt":"2026-01-13T08:54:48.101Z","createdByPrincipalId":"<id>"},"decidedAt":"2025-06-30T10:38:28.170Z","decidedByPrincipalId":"<id>","rejectReason":"<value>","rejectText":"<value>"}
+            type: simple
+    x-speakeasy-test-group: Contracts
+    x-speakeasy-test-rebuild: true
+  - workflowId: updateContract
+    steps:
+      - stepId: test
+        operationId: updateContract
+        parameters:
+          - name: id
+            in: path
+            value: <id>
+        requestBody:
+          contentType: application/json
+          payload:
+            lines:
+              - id: <id>
+                quantity: "3"
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.header.Content-Type == application/json
+          - context: $response.body
+            condition: |
+              {"id":"<id>","object":"contract","merchantId":"<id>","customerId":"<id>","currency":"Rwanda Franc","status":"ended","createdAt":"2024-05-24T22:25:31.473Z","externalReference":{"provider":"<value>","externalId":"<id>"},"name":"<value>","contractStart":"2026-02-04T19:19:52.066Z","contractEnd":"2026-09-02T09:26:16.590Z","billingAnchor":"2024-08-28T23:50:39.617Z","billingStartsAt":"2025-04-03T19:44:32.748Z","upliftPercent":"<value>","note":"<value>","autoCharge":false,"bankTransferOnly":false,"autoApprove":{"contract":true,"invoices":true},"terminatedAt":"2024-11-11T06:31:11.756Z","terminationReason":"<value>","lines":[],"updatedAt":"2025-10-13T21:03:34.086Z","createdByPrincipalId":"<id>","pendingChange":{"name":"<value>","contractStart":"2024-03-03T01:30:56.727Z","contractEnd":"2024-10-04T06:11:42.097Z","billingAnchor":"2024-09-09T03:43:30.150Z","billingStartsAt":null,"upliftPercent":"<value>","note":"<value>","autoCharge":false,"bankTransferOnly":false,"autoApprove":{"contract":true,"invoices":true},"terminatedAt":"2025-06-21T09:26:02.055Z","terminationReason":null,"lines":[{"id":"<id>","itemId":"<id>","billableMetricId":"<id>","copiedFromPriceId":"<id>","price":{"model":"Ranchero","properties":{"key":"<value>"}},"quantity":"<value>","billingCadence":"<value>","paymentTerm":"in_arrears","billDate":"2026-08-01T21:09:47.677Z","startDate":"2025-10-17T19:26:40.012Z","endDate":"2025-07-13T11:26:18.525Z","billingAnchor":"2025-11-19T02:57:23.583Z","invoiceOffsetDays":881546,"featureId":null,"entitlementTemplate":{"key":"<value>"},"invoiceDisplayName":"<value>","description":"assist tomography whether rusty where humiliating","invoiceDisplayGroup":"<value>","rateType":"amount","supplyScope":"OUTSIDE_SCOPE","outsideScopeLabel":null}],"updatedAt":"2025-05-15T14:34:17.526Z","createdByPrincipalId":"<id>"},"decidedAt":"2026-12-01T17:17:46.310Z","decidedByPrincipalId":"<id>","rejectReason":"<value>","rejectText":"<value>"}
+            type: simple
+    x-speakeasy-test-group: Contracts
+    x-speakeasy-test-rebuild: true
+  - workflowId: decideContract
+    steps:
+      - stepId: test
+        operationId: decideContract
+        parameters:
+          - name: id
+            in: path
+            value: <id>
+        requestBody:
+          contentType: application/json
+          payload:
+            basedOnUpdatedAt: "2025-04-08T08:14:55.793Z"
+            decision: reject
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.header.Content-Type == application/json
+          - context: $response.body
+            condition: |
+              {"id":"<id>","object":"contract","merchantId":"<id>","customerId":"<id>","currency":"Saint Helena Pound","status":"scheduled","createdAt":"2024-08-06T01:23:15.068Z","externalReference":{"provider":"<value>","externalId":"<id>"},"name":"<value>","contractStart":"2026-02-05T12:45:29.482Z","contractEnd":"2026-12-13T21:07:36.037Z","billingAnchor":"2025-05-30T15:18:51.904Z","billingStartsAt":null,"upliftPercent":"<value>","note":"<value>","autoCharge":false,"bankTransferOnly":true,"autoApprove":{"contract":true,"invoices":true},"terminatedAt":"2025-10-08T00:12:58.906Z","terminationReason":"<value>","lines":[{"id":"<id>","itemId":"<id>","billableMetricId":"<id>","copiedFromPriceId":"<id>","price":{"model":"Sentra","properties":{"key":"<value>","key1":"<value>"}},"quantity":"<value>","billingCadence":"<value>","paymentTerm":"in_arrears","billDate":"2025-06-24T18:41:28.452Z","startDate":null,"endDate":"2024-02-16T03:56:57.784Z","billingAnchor":"2024-06-18T05:00:50.775Z","invoiceOffsetDays":143638,"featureId":"<id>","entitlementTemplate":{"key":"<value>"},"invoiceDisplayName":"<value>","description":"throughout now quietly opposite live modulo aw","invoiceDisplayGroup":"<value>","rateType":"proportion","supplyScope":"IN_SCOPE","outsideScopeLabel":"<value>"}],"updatedAt":"2026-08-07T20:58:51.774Z","createdByPrincipalId":"<id>","pendingChange":{"name":"<value>","contractStart":"2025-06-08T00:13:02.983Z","contractEnd":"2024-09-22T14:12:00.966Z","billingAnchor":"2024-02-29T00:06:57.730Z","billingStartsAt":null,"upliftPercent":"<value>","note":"<value>","autoCharge":true,"bankTransferOnly":true,"autoApprove":{"contract":true,"invoices":true},"terminatedAt":"2025-05-12T09:03:37.750Z","terminationReason":null,"lines":[{"id":"<id>","itemId":"<id>","billableMetricId":"<id>","copiedFromPriceId":"<id>","price":{"model":"Sentra","properties":{"key":"<value>","key1":"<value>"}},"quantity":"<value>","billingCadence":"<value>","paymentTerm":"in_arrears","billDate":"2025-06-24T18:41:28.452Z","startDate":null,"endDate":"2024-02-16T03:56:57.784Z","billingAnchor":"2024-06-18T05:00:50.775Z","invoiceOffsetDays":143638,"featureId":"<id>","entitlementTemplate":{"key":"<value>"},"invoiceDisplayName":"<value>","description":"throughout now quietly opposite live modulo aw","invoiceDisplayGroup":"<value>","rateType":"proportion","supplyScope":"IN_SCOPE","outsideScopeLabel":"<value>"}],"updatedAt":"2024-04-08T16:25:30.409Z","createdByPrincipalId":"<id>"},"decidedAt":"2025-11-05T21:42:58.106Z","decidedByPrincipalId":"<id>","rejectReason":null,"rejectText":"<value>"}
+            type: simple
+    x-speakeasy-test-group: Contracts
+    x-speakeasy-test-rebuild: true
+  - workflowId: getContractProjected
+    steps:
+      - stepId: test
+        operationId: getContractProjected
+        parameters:
+          - name: id
+            in: path
+            value: <id>
+          - name: limit
+            in: query
+            value: 50
+          - name: offset
+            in: query
+            value: 0
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.header.Content-Type == application/json
+          - context: $response.body
+            condition: |
+              {"data":[],"pagination":{"limit":603026,"offset":94468,"total":413261}}
+            type: simple
+    x-speakeasy-test-group: Contracts
     x-speakeasy-test-rebuild: true

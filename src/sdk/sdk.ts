@@ -6,6 +6,7 @@ import { ClientSDK } from "../lib/sdks.js";
 import { Approvals } from "./approvals.js";
 import { BillableMetrics } from "./billablemetrics.js";
 import { BillingSchedules } from "./billingschedules.js";
+import { Contracts } from "./contracts.js";
 import { Costs } from "./costs.js";
 import { CreditPools } from "./creditpools.js";
 import { Customers } from "./customers.js";
@@ -30,7 +31,6 @@ import { Profitability } from "./profitability.js";
 import { Revenue } from "./revenue.js";
 import { Salesforce } from "./salesforce.js";
 import { Sources } from "./sources.js";
-import { SubscriptionProposals } from "./subscriptionproposals.js";
 import { Subscriptions } from "./subscriptions.js";
 import { TestClocks } from "./testclocks.js";
 import { Users } from "./users.js";
@@ -102,11 +102,9 @@ export class Paygentic extends ClientSDK {
     return (this._subscriptions ??= new Subscriptions(this._options));
   }
 
-  private _subscriptionProposals?: SubscriptionProposals;
-  get subscriptionProposals(): SubscriptionProposals {
-    return (this._subscriptionProposals ??= new SubscriptionProposals(
-      this._options,
-    ));
+  private _contracts?: Contracts;
+  get contracts(): Contracts {
+    return (this._contracts ??= new Contracts(this._options));
   }
 
   private _users?: Users;

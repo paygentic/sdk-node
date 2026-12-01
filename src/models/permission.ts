@@ -28,6 +28,7 @@ export const Permission = {
   SubscriptionsRead: "subscriptions:read",
   SubscriptionAdjustmentsRead: "subscriptionAdjustments:read",
   SubscriptionProposalsRead: "subscriptionProposals:read",
+  ContractsRead: "contracts:read",
   DiscountsRead: "discounts:read",
   GrantsRead: "grants:read",
   EntitlementsRead: "entitlements:read",
@@ -75,6 +76,7 @@ export const Permission = {
   SubscriptionsWrite: "subscriptions:write",
   SubscriptionAdjustmentsWrite: "subscriptionAdjustments:write",
   SubscriptionProposalsWrite: "subscriptionProposals:write",
+  ContractsWrite: "contracts:write",
   DiscountsWrite: "discounts:write",
   GrantsWrite: "grants:write",
   EntitlementsWrite: "entitlements:write",
@@ -119,6 +121,7 @@ export const Permission = {
   SubscriptionsAutoApprove: "subscriptions:autoApprove",
   OrganizationResetData: "organization:resetData",
   SubscriptionProposalsApprove: "subscriptionProposals:approve",
+  ContractsApprove: "contracts:approve",
 } as const;
 /**
  * A permission of the catalog: a resource read or write, or a sensitive action.

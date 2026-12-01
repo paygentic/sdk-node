@@ -274,7 +274,7 @@ export type Subscription = {
    */
   renewalReminderDays?: number | null | undefined;
   /**
-   * Payment term in days ("Net X") snapshotted onto every invoice the subscription generates (invoice dueAt = invoice issue date + paymentTermDays). Defaults to 0 ("due on issue"); a non-zero value is valid on any subscription, whatever its payment method.
+   * Payment term in days ("Net X") snapshotted onto every invoice the subscription generates (invoice dueAt = invoice issue date + paymentTermDays). Set at the start: the one the start named, else the customer's `paymentTermDays`, else the merchant's `defaultPaymentTermDays`, else 0 ("due on issue"). A non-zero value is valid on any subscription, whatever its payment method.
    */
   paymentTermDays: number;
   /**

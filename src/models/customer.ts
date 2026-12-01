@@ -66,6 +66,14 @@ export type Customer = {
    */
   externalId?: string | undefined;
   /**
+   * Payment term in days of this customer's invoices that belong to the customer rather than to a subscription, and of subscriptions started for it without their own term. Absent when the customer takes the merchant's `defaultPaymentTermDays`.
+   */
+  paymentTermDays?: number | undefined;
+  /**
+   * The test clock of this customer's contract billing. Applies to contracts only: a subscription keeps its own test clock.
+   */
+  testClockId?: string | undefined;
+  /**
    * An object mapping plan IDs, metric IDs, or 'default' to a tax rate percentage (e.g., 13 for 13%)
    */
   taxRates?: { [k: string]: number } | undefined;
@@ -140,6 +148,8 @@ export const Customer$inboundSchema: z.ZodType<
   organization: z.lazy(() => CustomerOrganization$inboundSchema).optional(),
   taxId: z.string().optional(),
   externalId: z.string().optional(),
+  paymentTermDays: z.number().int().optional(),
+  testClockId: z.string().optional(),
   taxRates: z.record(z.number()).optional(),
   updatedAt: z.string().datetime({ offset: true }).transform(v => new Date(v)),
   validTaxAddress: ValidTaxAddress$inboundSchema,

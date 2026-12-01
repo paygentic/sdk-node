@@ -1,6 +1,6 @@
 # NextActionAt
 
-Filter for invoices ready for processing (platform only)
+Filter for invoices ready for processing (platform only). Lists subscription invoices only: invoices that belong to a customer are not processed this way yet.
 
 ## Example Usage
 

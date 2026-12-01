@@ -52,7 +52,7 @@ export class CreditPools extends ClientSDK {
   async getCreditPool(
     request: operations.GetCreditPoolRequest,
     options?: RequestOptions,
-  ): Promise<models.CreditPool> {
+  ): Promise<models.CreditPoolWithBalance> {
     return unwrapAsync(creditPoolsGetCreditPool(
       this,
       request,
@@ -64,7 +64,7 @@ export class CreditPools extends ClientSDK {
    * List grants
    *
    * @remarks
-   * Lists the grants on the pool, with the credits left on each. Active and scheduled grants come first, in the order they are spent: lowest priority first, then soonest expiry (no expiry last), then oldest. Expired and voided grants come after, newest first. `remainingBalance` is the grant's balance from the same replay the ledger runs, computed at read time from the usage so far. It is 0 unless the grant is active. Statuses and balances are computed at one instant, returned as `asOf`. It defaults to the pool's current time: the test clock time of the customer's newest active subscription if it has one, otherwise now. A later `at` is read as the pool's current time. Pass `at` to read at a different instant.
+   * Lists the grants on the pool, with the committed credits left on each. Active and scheduled grants come first, in the order they are spent: lowest priority first, then the grant that ends soonest (its `expiresAt`, or its `voidedAt` if that is earlier; no end last), then oldest. Expired and voided grants come after, newest first. `remainingBalance` and `consumed` are committed figures, as in the ledger: they count the draws of issued invoices only, and leave out usage that is not invoiced yet and the planned credits of invoices that are not issued. So `remainingBalance` can be more than the customer can spend. For that, read `balance` on `GET /v0/creditPools/{id}`. `remainingBalance` is 0 unless the grant is active. Statuses and balances are computed at one instant, returned as `asOf`. It defaults to the pool's current time: the test clock time of the customer's newest active subscription if it has one, otherwise now. A later `at` is read as the pool's current time. Pass `at` to read at a different instant.
    */
   async listCreditPoolGrants(
     request: operations.ListCreditPoolGrantsRequest,
@@ -98,7 +98,7 @@ export class CreditPools extends ClientSDK {
    * Get ledger
    *
    * @remarks
-   * Returns a chronologically-ordered ledger of the pool's balance history within a required time window: `increment` (a grant funded the pool, including recurrence refills), `decrement` (usage drawdown), `void` (a grant was cancelled early), and `expiration` (a grant's unused balance lapsed at expiry). Each entry carries the pool's running balance immediately before and after it, and the response reports the window's boundary balances at the top level. Pass `granularity` to receive calendar-aligned buckets instead of itemized entries. There is no full-history view in a single call — page through successive windows to see a pool's complete history.
+   * Returns a chronologically-ordered ledger of the pool's committed balance history within a required time window: `increment` (a grant funded the pool, including recurrence refills, or a cancelled invoice returned the credits it had drawn), `decrement` (credits an issued invoice drew), `void` (a grant was cancelled early), and `expiration` (a grant's unused balance lapsed at expiry). Each entry carries the pool's running balance immediately before and after it, and the response reports the window's boundary balances at the top level. Usage that no invoice has settled yet is not an entry: the first page also carries `pending`, an estimate of it. Pass `granularity` to receive calendar-aligned buckets, a sampled view that adds the estimated draw of open periods, instead of itemized entries. Key entries on `id`. There is no full-history view in a single call — page through successive windows to see a pool's complete history.
    */
   async getCreditPoolLedger(
     request: operations.GetCreditPoolLedgerRequest,
