@@ -10,7 +10,7 @@ let value: PlanPrice = {
   merchantId: "<id>",
   createdAt: new Date("2026-07-03T09:10:46.107Z"),
   invoiceDisplayName: "<value>",
-  model: "percentage",
+  model: "package",
   paymentTerm: "in_arrears",
   properties: {
     "key": "<value>",

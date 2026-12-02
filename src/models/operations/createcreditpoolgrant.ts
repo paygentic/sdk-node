@@ -7,7 +7,7 @@ import { remap as remap$ } from "../../lib/primitives.js";
 
 export type CreateCreditPoolGrantRequestBody = {
   /**
-   * Credits to allocate (in the pool's pricing unit).
+   * Credits to allocate (in the pool's pricing unit), up to 8 decimal places.
    */
   amount: number;
   /**

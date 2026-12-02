@@ -18,7 +18,7 @@ export type CreatePricingUnitRequest = {
    */
   displayName: string;
   /**
-   * Short label used on invoice lines (e.g. `credits`).
+   * Short label for the unit (e.g. `credits`). It is the unit name on credit overage lines.
    */
   shortName: string;
   /**

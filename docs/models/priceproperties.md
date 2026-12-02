@@ -33,6 +33,16 @@ const value: models.VolumePriceProperties = {
 };
 ```
 
+### `models.PackagePriceProperties`
+
+```typescript
+const value: models.PackagePriceProperties = {
+  blockSize: "<value>",
+  blockRate: "<value>",
+  window: "billing_period",
+};
+```
+
 ### `models.PercentagePriceProperties`
 
 ```typescript

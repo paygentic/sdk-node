@@ -4,6 +4,8 @@
 
 import * as z from "zod/v3";
 import { safeParse } from "../lib/schemas.js";
+import * as openEnums from "../types/enums.js";
+import { OpenEnum } from "../types/enums.js";
 import { Result as SafeParseResult } from "../types/fp.js";
 import { SDKValidationError } from "./errors/sdkvalidationerror.js";
 
@@ -23,6 +25,35 @@ export type PercentagePriceProperties = {
    * Rate expressed as decimal between 0 and 10, supporting up to 4 decimal precision. Sample values: '0.03' represents 3%, '0.075' represents 7.5%, '1.10' represents 110%
    */
   percentage: string;
+};
+
+/**
+ * The span over which usage is rounded up to whole blocks. Only 'billing_period' is supported: usage is totalled over each billed period of the price and rounded up once. A package price must set pricingUnitId, and cannot set grantDiscountEnabled or invoiceDisplayGroup.
+ */
+export const Window = {
+  BillingPeriod: "billing_period",
+} as const;
+/**
+ * The span over which usage is rounded up to whole blocks. Only 'billing_period' is supported: usage is totalled over each billed period of the price and rounded up once. A package price must set pricingUnitId, and cannot set grantDiscountEnabled or invoiceDisplayGroup.
+ */
+export type Window = OpenEnum<typeof Window>;
+
+/**
+ * Package pricing model: usage is billed in whole blocks, rounded up once per window. Credit prices only.
+ */
+export type PackagePriceProperties = {
+  /**
+   * Units in one block, as a decimal string greater than 0, capped at 6 decimal places and less than 1e65 in magnitude. Sample values: '10' bills in blocks of 10 units, '1000000' in blocks of a million.
+   */
+  blockSize: string;
+  /**
+   * Credits charged per block, as a decimal string of zero or greater, capped at 6 decimal places and less than 1e65 in magnitude. Total per window = ceil(usage / blockSize) × blockRate: with blockSize '10' and blockRate '5', 11 units cost 10 credits and 10 units cost 5. A package is not additive, so two windows of 11 units cost 20 credits while one window of 22 costs 15.
+   */
+  blockRate: string;
+  /**
+   * The span over which usage is rounded up to whole blocks. Only 'billing_period' is supported: usage is totalled over each billed period of the price and rounded up once. A package price must set pricingUnitId, and cannot set grantDiscountEnabled or invoiceDisplayGroup.
+   */
+  window: Window;
 };
 
 export type VolumeTier = {
@@ -71,6 +102,7 @@ export type StandardPriceProperties = {
 };
 
 export type PriceProperties =
+  | PackagePriceProperties
   | PercentagePriceProperties
   | DynamicPriceProperties
   | StandardPriceProperties
@@ -118,6 +150,58 @@ export function percentagePricePropertiesFromJSON(
     jsonString,
     (x) => PercentagePriceProperties$inboundSchema.parse(JSON.parse(x)),
     `Failed to parse 'PercentagePriceProperties' from JSON`,
+  );
+}
+
+/** @internal */
+export const Window$inboundSchema: z.ZodType<Window, z.ZodTypeDef, unknown> =
+  openEnums.inboundSchema(Window);
+/** @internal */
+export const Window$outboundSchema: z.ZodType<string, z.ZodTypeDef, Window> =
+  openEnums.outboundSchema(Window);
+
+/** @internal */
+export const PackagePriceProperties$inboundSchema: z.ZodType<
+  PackagePriceProperties,
+  z.ZodTypeDef,
+  unknown
+> = z.object({
+  blockSize: z.string(),
+  blockRate: z.string(),
+  window: Window$inboundSchema,
+});
+/** @internal */
+export type PackagePriceProperties$Outbound = {
+  blockSize: string;
+  blockRate: string;
+  window: string;
+};
+
+/** @internal */
+export const PackagePriceProperties$outboundSchema: z.ZodType<
+  PackagePriceProperties$Outbound,
+  z.ZodTypeDef,
+  PackagePriceProperties
+> = z.object({
+  blockSize: z.string(),
+  blockRate: z.string(),
+  window: Window$outboundSchema,
+});
+
+export function packagePricePropertiesToJSON(
+  packagePriceProperties: PackagePriceProperties,
+): string {
+  return JSON.stringify(
+    PackagePriceProperties$outboundSchema.parse(packagePriceProperties),
+  );
+}
+export function packagePricePropertiesFromJSON(
+  jsonString: string,
+): SafeParseResult<PackagePriceProperties, SDKValidationError> {
+  return safeParse(
+    jsonString,
+    (x) => PackagePriceProperties$inboundSchema.parse(JSON.parse(x)),
+    `Failed to parse 'PackagePriceProperties' from JSON`,
   );
 }
 
@@ -285,6 +369,7 @@ export const PriceProperties$inboundSchema: z.ZodType<
   z.ZodTypeDef,
   unknown
 > = z.union([
+  z.lazy(() => PackagePriceProperties$inboundSchema),
   z.lazy(() => PercentagePriceProperties$inboundSchema),
   z.lazy(() => DynamicPriceProperties$inboundSchema),
   z.lazy(() => StandardPriceProperties$inboundSchema),
@@ -292,6 +377,7 @@ export const PriceProperties$inboundSchema: z.ZodType<
 ]);
 /** @internal */
 export type PriceProperties$Outbound =
+  | PackagePriceProperties$Outbound
   | PercentagePriceProperties$Outbound
   | DynamicPriceProperties$Outbound
   | StandardPriceProperties$Outbound
@@ -303,6 +389,7 @@ export const PriceProperties$outboundSchema: z.ZodType<
   z.ZodTypeDef,
   PriceProperties
 > = z.union([
+  z.lazy(() => PackagePriceProperties$outboundSchema),
   z.lazy(() => PercentagePriceProperties$outboundSchema),
   z.lazy(() => DynamicPriceProperties$outboundSchema),
   z.lazy(() => StandardPriceProperties$outboundSchema),

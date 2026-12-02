@@ -28,7 +28,7 @@ export type ContractPendingChange = {
    */
   billingStartsAt: Date | null;
   /**
-   * The yearly price uplift, in percent.
+   * The yearly price uplift, in percent, from 0 to 10000. A contract with a higher uplift is kept as a draft with a `CONTRACT_UPLIFT_OUT_OF_RANGE` validation error and cannot be approved.
    */
   upliftPercent: string | null;
   note: string | null;

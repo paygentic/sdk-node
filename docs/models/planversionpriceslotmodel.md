@@ -11,5 +11,5 @@ let value: PlanVersionPriceSlotModel = "standard";
 ## Values
 
 ```typescript
-"standard" | "dynamic" | "volume" | "percentage"
+"standard" | "dynamic" | "volume" | "percentage" | "package"
 ```

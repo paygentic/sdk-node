@@ -25,6 +25,33 @@ export const InvoiceObject = {
  */
 export type InvoiceObject = ClosedEnum<typeof InvoiceObject>;
 
+export type InvoiceCreditPool = {
+  /**
+   * The credit pool ID
+   */
+  poolId: string;
+  /**
+   * The short name of the pool's pricing unit, such as 'credits'. Every amount below is in this unit
+   */
+  unit: string;
+  /**
+   * Credits the invoice's credit price lines drew in this period, as a decimal string. Equals included plus overage
+   */
+  used: string;
+  /**
+   * Credits of used that the pool's grants funded, as a decimal string
+   */
+  included: string;
+  /**
+   * Credits of used that no grant funded, as a decimal string. Billed in money by the invoice's credit_overage lines
+   */
+  overage: string;
+  /**
+   * Credits the pool's grants still hold after this invoice's period, as a decimal string. Grants that end at or before the period end hold nothing, and a refill effective exactly at the period end is not counted. Null when an earlier period of the pool leaves the figure inexact
+   */
+  remaining: string | null;
+};
+
 /**
  * Line items (only present if expand=lineItems query parameter is provided, or if expand=items is, which implies it)
  */
@@ -172,6 +199,10 @@ export type Invoice = {
    */
   paymentInFlight?: boolean | undefined;
   /**
+   * What this invoice's credit price lines drew from each credit pool, one entry per pool and never summed across pools. Present only when the invoice draws a pool whose draws are planned or issued. Only populated by GET /invoices/{id}.
+   */
+  creditPools?: Array<InvoiceCreditPool> | undefined;
+  /**
    * The end of the grace period for accepting usage events
    */
   gracePeriodEnd: Date;
@@ -295,6 +326,30 @@ export const InvoiceObject$inboundSchema: z.ZodNativeEnum<
 > = z.nativeEnum(InvoiceObject);
 
 /** @internal */
+export const InvoiceCreditPool$inboundSchema: z.ZodType<
+  InvoiceCreditPool,
+  z.ZodTypeDef,
+  unknown
+> = z.object({
+  poolId: z.string(),
+  unit: z.string(),
+  used: z.string(),
+  included: z.string(),
+  overage: z.string(),
+  remaining: z.nullable(z.string()),
+});
+
+export function invoiceCreditPoolFromJSON(
+  jsonString: string,
+): SafeParseResult<InvoiceCreditPool, SDKValidationError> {
+  return safeParse(
+    jsonString,
+    (x) => InvoiceCreditPool$inboundSchema.parse(JSON.parse(x)),
+    `Failed to parse 'InvoiceCreditPool' from JSON`,
+  );
+}
+
+/** @internal */
 export const InvoiceLineItems$inboundSchema: z.ZodType<
   InvoiceLineItems,
   z.ZodTypeDef,
@@ -373,6 +428,8 @@ export const Invoice$inboundSchema: z.ZodType<Invoice, z.ZodTypeDef, unknown> =
     currency: z.string(),
     failureReason: z.string().optional(),
     paymentInFlight: z.boolean().optional(),
+    creditPools: z.array(z.lazy(() => InvoiceCreditPool$inboundSchema))
+      .optional(),
     gracePeriodEnd: z.string().datetime({ offset: true }).transform(v =>
       new Date(v)
     ),

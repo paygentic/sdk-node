@@ -60,7 +60,7 @@ export type Price = {
    */
   invoiceDisplayGroup?: string | null | undefined;
   /**
-   * Pricing model of a price as returned by the API. Includes the legacy models ('dynamic', 'percentage') retained for existing prices; 'standard' and 'volume' can be created (see PriceModelInput).
+   * Pricing model of a price as returned by the API. Includes the legacy models ('dynamic', 'percentage') retained for existing prices; 'standard', 'volume' and 'package' can be created (see PriceModelInput).
    */
   model?: PriceModel | undefined;
   paymentTerm: PricePaymentTerm;

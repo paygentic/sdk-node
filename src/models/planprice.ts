@@ -20,6 +20,7 @@ export const PlanPriceModel = {
   Dynamic: "dynamic",
   Volume: "volume",
   Percentage: "percentage",
+  Package: "package",
 } as const;
 export type PlanPriceModel = ClosedEnum<typeof PlanPriceModel>;
 

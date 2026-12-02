@@ -50,7 +50,7 @@ export type PoolGrantPurchaseResponse = {
    */
   currency: string;
   /**
-   * Payment session(s) for the customer to complete the purchase.
+   * Payment session(s) for the customer to complete the purchase. Empty when the merchant has no settlement route.
    */
   paymentSessions: Array<PoolGrantPurchaseResponsePaymentSession>;
 };

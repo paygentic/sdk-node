@@ -27,7 +27,7 @@ export type UpdatePriceRequestBody = {
    */
   invoiceDisplayGroup?: string | null | undefined;
   /**
-   * The pricing model to set. 'standard' and 'volume' are accepted. Legacy 'dynamic'/'percentage' prices can still be edited (other fields) but cannot be switched back to those models. Percentage/revenue-share is expressed via 'standard' with a unit-price multiplier.
+   * The pricing model to set. 'standard', 'volume' and 'package' are accepted. Legacy 'dynamic'/'percentage' prices can still be edited (other fields) but cannot be switched back to those models. Percentage/revenue-share is expressed via 'standard' with a unit-price multiplier.
    */
   model?: models.PriceModelInput | undefined;
   properties?: models.PriceProperties | undefined;

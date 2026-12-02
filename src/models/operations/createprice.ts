@@ -32,7 +32,7 @@ export type CreatePriceRequest = {
    */
   pricingUnitId?: string | undefined;
   /**
-   * Pricing calculation model. Required for billable metrics, optional for fees (defaults to 'standard'). 'standard' and 'volume' are accepted; fees only support 'standard'. For percentage/revenue-share use 'standard' with a unit-price multiplier. Legacy prices using 'dynamic'/'percentage' stay readable and billable but cannot be created.
+   * Pricing calculation model. Required for billable metrics, optional for fees (defaults to 'standard'). 'standard', 'volume' and 'package' are accepted; fees only support 'standard'; 'package' requires a pricingUnitId. For percentage/revenue-share use 'standard' with a unit-price multiplier. Legacy prices using 'dynamic'/'percentage' stay readable and billable but cannot be created.
    */
   model?: models.PriceModelInput | undefined;
   /**

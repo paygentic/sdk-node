@@ -22,6 +22,7 @@ export const PlanVersionPriceSlotModel = {
   Dynamic: "dynamic",
   Volume: "volume",
   Percentage: "percentage",
+  Package: "package",
 } as const;
 export type PlanVersionPriceSlotModel = ClosedEnum<
   typeof PlanVersionPriceSlotModel

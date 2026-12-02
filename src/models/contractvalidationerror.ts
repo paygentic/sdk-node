@@ -22,7 +22,7 @@ export type ContractValidationErrorScope = ClosedEnum<
 export type ContractValidationError = {
   scope: ContractValidationErrorScope;
   /**
-   * For example `LINE_ITEM_ARCHIVED`, `LINE_DATES_OUTSIDE_TERM` or `CONTRACT_RETILE_NOT_AVAILABLE`.
+   * For example `LINE_ITEM_ARCHIVED`, `LINE_DATES_OUTSIDE_TERM` or `LINE_TERM_END_NOT_ON_WINDOW_BOUNDARY`.
    */
   code: string;
   /**

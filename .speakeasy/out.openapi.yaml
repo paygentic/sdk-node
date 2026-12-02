@@ -4554,7 +4554,7 @@
                         "$ref": "#/components/schemas/PriceModelInput"
                       }
                     ],
-                    "description": "Pricing calculation model. Required for billable metrics, optional for fees (defaults to 'standard'). 'standard' and 'volume' are accepted; fees only support 'standard'. For percentage/revenue-share use 'standard' with a unit-price multiplier. Legacy prices using 'dynamic'/'percentage' stay readable and billable but cannot be created."
+                    "description": "Pricing calculation model. Required for billable metrics, optional for fees (defaults to 'standard'). 'standard', 'volume' and 'package' are accepted; fees only support 'standard'; 'package' requires a pricingUnitId. For percentage/revenue-share use 'standard' with a unit-price multiplier. Legacy prices using 'dynamic'/'percentage' stay readable and billable but cannot be created."
                   },
                   "invoiceDisplayName": {
                     "type": "string",
@@ -4944,7 +4944,7 @@
                         "$ref": "#/components/schemas/PriceModelInput"
                       }
                     ],
-                    "description": "The pricing model to set. 'standard' and 'volume' are accepted. Legacy 'dynamic'/'percentage' prices can still be edited (other fields) but cannot be switched back to those models. Percentage/revenue-share is expressed via 'standard' with a unit-price multiplier."
+                    "description": "The pricing model to set. 'standard', 'volume' and 'package' are accepted. Legacy 'dynamic'/'percentage' prices can still be edited (other fields) but cannot be switched back to those models. Percentage/revenue-share is expressed via 'standard' with a unit-price multiplier."
                   },
                   "properties": {
                     "$ref": "#/components/schemas/PriceProperties"
@@ -5218,7 +5218,7 @@
                   },
                   "shortName": {
                     "type": "string",
-                    "description": "Short label used on invoice lines (e.g. `credits`)."
+                    "description": "Short label for the unit (e.g. `credits`). It is the unit name on credit overage lines."
                   },
                   "conversionRate": {
                     "type": "string",
@@ -5704,7 +5704,8 @@
                     "type": "number",
                     "exclusiveMinimum": 0,
                     "maximum": 1e+09,
-                    "description": "Credits to allocate (in the pool's pricing unit)."
+                    "multipleOf": 1e-08,
+                    "description": "Credits to allocate (in the pool's pricing unit), up to 8 decimal places."
                   },
                   "priority": {
                     "type": "integer",
@@ -9228,7 +9229,7 @@
         ],
         "summary": "Create",
         "operationId": "createContract",
-        "description": "Creates a contract as a draft for a customer of your merchant. Nothing is billed until the contract is approved. Both `autoApprove` values are required, with no default. A customer, item, billable metric or plan version of another merchant answers 404, and nothing is written.\n\nWith an `externalReference`, a create finds the contract that record already has. When there is one, the response is that contract, with status 200, and nothing is created. Sends of one record are handled one at a time. When two sends arrive together and the second waits too long for the first, it answers 409 `TRANSIENT_CONTENTION`: that is not a completed send, so send it again. A new contract answers 201.\n\nWith `autoApprove.contract: true`, the create needs the `contracts:approve` permission and answers 403 without it. A valid contract is then approved in the same request. When it is not valid, the contract stays a draft and `validation` lists the errors.",
+        "description": "Creates a contract as a draft for a customer of your merchant. Nothing is billed until the contract is approved. Both `autoApprove` values are required, with no default. A customer, item, billable metric or plan version of another merchant answers 404, and nothing is written.\n\nWith an `externalReference`, a create finds the contract that record already has. When there is one, the response is that contract, with status 200, and nothing is created. A rejected contract does not count: the record's next create makes a new contract. Sends of one record are handled one at a time. When two sends arrive together and the second waits too long for the first, it answers 409 `TRANSIENT_CONTENTION`: that is not a completed send, so send it again. A new contract answers 201.\n\nWith `autoApprove.contract: true`, the create needs the `contracts:approve` permission and answers 403 without it. A valid contract is then approved in the same request. When it is not valid, the contract stays a draft and `validation` lists the errors.",
         "requestBody": {
           "required": true,
           "content": {
@@ -9273,7 +9274,7 @@
             "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "The `code` field gives the cause. `CONTRACT_REFERENCE_CUSTOMER_MISMATCH`: the `externalReference` already has a contract for another customer of your merchant, and nothing is written. `TRANSIENT_CONTENTION`: another create of the same record was in progress; send the request again.",
+            "description": "The `code` field gives the cause. `CONTRACT_REFERENCE_CUSTOMER_MISMATCH`: the `externalReference` already has a contract that was not rejected, for another customer of your merchant, and nothing is written. `TRANSIENT_CONTENTION`: another create of the same record was in progress; send the request again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9456,7 +9457,7 @@
         ],
         "summary": "Update",
         "operationId": "updateContract",
-        "description": "Edits the draft while the contract was never approved. Once it is approved, the first PATCH opens a pending change as a copy of the version in force with the fields sent applied, and later PATCHes edit that change. The version in force does not change until the pending change is approved.\n\nSend `basedOnUpdatedAt` with the `updatedAt` you read, to edit a draft or a pending change. Without it, a contract that has one answers 409 `CONTRACT_PENDING_CHANGE_EXISTS`. A draft that changed since you read it answers 409 `CONTRACT_CHANGED`. A rejected contract answers 409 `CONTRACT_NOT_PENDING`.\n\nWhen you send `lines`, they are the complete set. A line you leave out is removed. Without `lines`, the lines stay as they are. The customer and the currency cannot change: send the same value or leave them out, else the response is 400 `CONTRACT_FIELD_FIXED`.\n\nWhen the draft or the pending change, with this PATCH applied, has `autoApprove.contract: true`, the PATCH needs the `contracts:approve` permission and answers 403 without it. This is so even when the body does not send `autoApprove`, for example a rename of a contract that already auto-approves. Such a PATCH approves a draft in the same request when its content is valid. When it is not valid, the draft stays waiting and `validation` lists the errors. A pending change to an approved contract stays waiting, and `validation` lists `CONTRACT_RETILE_NOT_AVAILABLE`.",
+        "description": "Edits the draft while the contract was never approved. Once it is approved, the first PATCH opens a pending change as a copy of the version in force with the fields sent applied, and later PATCHes edit that change. The version in force does not change until the pending change is approved.\n\nSend `basedOnUpdatedAt` with the `updatedAt` you read, to edit a draft or a pending change. Without it, a contract that has one answers 409 `CONTRACT_PENDING_CHANGE_EXISTS`. A draft that changed since you read it answers 409 `CONTRACT_CHANGED`. A rejected contract answers 409 `CONTRACT_NOT_PENDING`.\n\nWhen you send `lines`, they are the complete set. A line you leave out is removed. Without `lines`, the lines stay as they are. The customer and the currency cannot change: send the same value or leave them out, else the response is 400 `CONTRACT_FIELD_FIXED`.\n\nWhen the draft or the pending change, with this PATCH applied, has `autoApprove.contract: true`, the PATCH needs the `contracts:approve` permission and answers 403 without it. This is so even when the body does not send `autoApprove`, for example a rename of a contract that already auto-approves. Such a PATCH approves a draft in the same request when its content is valid. When it is not valid, the draft stays waiting and `validation` lists the errors. A pending change to an approved contract is approved the same way, and its terms apply from each line's next billing moment. When an invoice of the contract is being calculated, the PATCH answers 409 `CONTRACT_INVOICE_CALCULATING` and writes nothing; retry it in a moment.",
         "parameters": [
           {
             "in": "path",
@@ -9517,7 +9518,7 @@
           "Contracts"
         ],
         "summary": "Approve or reject",
-        "description": "Approves or rejects the draft of a contract that was never approved, or the change that waits beside an approved contract. Needs the `contracts:approve` permission, whoever wrote the contract. Send the `updatedAt` of the version you read as `basedOnUpdatedAt`.\n\n`approve` writes every line item of the whole term in one transaction, and the contract becomes the version in force with the approver and the time recorded. The approval time is read from the customer's test clock when it has one. Approving a change to a contract that is already approved is not available yet and answers 409 `CONTRACT_RETILE_NOT_AVAILABLE`. `reject` ends a draft as `rejected`, or discards a pending change and leaves the version in force as it was.\n\n409 carries a `code`. `CONTRACT_NOT_PENDING`: nothing waits for a decision, because the contract was decided or rejected. `CONTRACT_CHANGED`: the version changed after you read it. `CONTRACT_INVALID`: the content has validation errors, listed in `details.errors`. Each 409 leaves the contract as it was.",
+        "description": "Approves or rejects the draft of a contract that was never approved, or the change that waits beside an approved contract. Needs the `contracts:approve` permission, whoever wrote the contract. Send the `updatedAt` of the version you read as `basedOnUpdatedAt`.\n\n`approve` writes every line item of the whole term in one transaction, and the contract becomes the version in force with the approver and the time recorded. The approval time is read from the customer's test clock when it has one. Approving a change to a contract that is already approved writes every line again from its first window not on an invoice that has reached `DRAFT`: line items on a `CLOSING` or `CLOSED` invoice that has no invoice number yet come off it, and line items on an invoice that has a number, or on a `DRAFT` or later invoice, do not change. It answers 409 `CONTRACT_INVOICE_CALCULATING` and changes nothing when a line item it would change is on an invoice being calculated; retry the approval a moment later. `reject` ends a draft as `rejected`, or discards a pending change and leaves the version in force as it was.\n\n409 carries a `code`. `CONTRACT_NOT_PENDING`: nothing waits for a decision, because the contract was decided or rejected. `CONTRACT_CHANGED`: the version changed after you read it. `CONTRACT_INVALID`: the content has validation errors, listed in `details.errors`. Each 409 leaves the contract as it was.",
         "operationId": "decideContract",
         "parameters": [
           {
@@ -10943,7 +10944,7 @@
           "Invoices V2"
         ],
         "summary": "Retry Payment",
-        "description": "Charge the customer's saved payment method again for an unpaid invoice.\n\nThe invoice must be in status `ISSUED` or `PAYMENT_FAILED`, auto-charge must be on for its subscription (an invoice that belongs to a customer is never auto-charged), and the invoice must have a payment session. If not, the response is 400.\n\nThe response status tells you the result. Only 200 means that the charge succeeded. Every other response from this operation that has a `retry_payment_result` body has `success: false`, and `error.code` gives the reason:\n\n| Status | `error.code` | Meaning |\n| --- | --- | --- |\n| 200 | — | The charge succeeded, the provider had already collected it, or no amount is unpaid. |\n| 202 | `processing` | The provider accepted the charge. It settles later (for example, a bank debit). |\n| 402 | a decline code, for example `card_declined`, `insufficient_funds`, `do_not_honor`, `authentication_required` | The provider declined the payment method. |\n| 409 | `concurrent_attempt` | Another payment attempt for this invoice is in progress. |\n| 409 | `PAYMENT_SESSION_EXPIRED` | The payment link expired (after 30 days). Create a new link with `POST /v2/invoices/{id}/payment` and `method: hosted_link`, then retry. If the customer also has no usable saved payment method, the response is 422 instead. |\n| 409 | another value, or no `code` | The payment session cannot be charged in its current state (for example `session_unusable`, `non_confirmable`, `PAYMENT_PROCESSING`, `PAYMENT_ALREADY_COMPLETED`). Read `error.message` for the cause. |\n| 422 | `no_payment_method` | The customer has no usable saved payment method. Send a payment link instead. |\n| 502 | `provider_unavailable` or none | The payment provider did not answer, or the provider failed the charge for a reason that is not known. Retry later. |\n\nA 500 response has the standard error body, not `retry_payment_result`. It is an internal error, and a retry does not fix it.\n\nAn invoice that does not exist returns 404, the same as an invoice of another merchant.\n\nThis operation is rate limited to one call each minute for each invoice.",
+        "description": "Charge the customer's saved payment method again for an unpaid invoice.\n\nThe invoice must be in status `ISSUED` or `PAYMENT_FAILED`, auto-charge must be on for the invoice (for a subscription invoice, on its subscription; for an invoice that belongs to a customer, every contract version behind its lines must set `autoCharge`), and the invoice must have a payment session. If not, the response is 400.\n\nThe response status tells you the result. Only 200 means that the charge succeeded. Every other response from this operation that has a `retry_payment_result` body has `success: false`, and `error.code` gives the reason:\n\n| Status | `error.code` | Meaning |\n| --- | --- | --- |\n| 200 | — | The charge succeeded, the provider had already collected it, or no amount is unpaid. |\n| 202 | `processing` | The provider accepted the charge. It settles later (for example, a bank debit). |\n| 402 | a decline code, for example `card_declined`, `insufficient_funds`, `do_not_honor`, `authentication_required` | The provider declined the payment method. |\n| 409 | `concurrent_attempt` | Another payment attempt for this invoice is in progress. |\n| 409 | `PAYMENT_SESSION_EXPIRED` | The payment link expired (after 30 days). Create a new link with `POST /v2/invoices/{id}/payment` and `method: hosted_link`, then retry. If the customer also has no usable saved payment method, the response is 422 instead. |\n| 409 | another value, or no `code` | The payment session cannot be charged in its current state (for example `session_unusable`, `non_confirmable`, `PAYMENT_PROCESSING`, `PAYMENT_ALREADY_COMPLETED`). Read `error.message` for the cause. |\n| 422 | `no_payment_method` | The customer has no usable saved payment method. Send a payment link instead. |\n| 502 | `provider_unavailable` or none | The payment provider did not answer, or the provider failed the charge for a reason that is not known. Retry later. |\n\nA 500 response has the standard error body, not `retry_payment_result`. It is an internal error, and a retry does not fix it.\n\nAn invoice that does not exist returns 404, the same as an invoice of another merchant.\n\nThis operation is rate limited to one call each minute for each invoice.",
         "operationId": "retryInvoicePayment",
         "x-rate-limit": {
           "max": 1,
@@ -11254,7 +11255,8 @@
                       "USD",
                       "EUR",
                       "GBP",
-                      "AUD"
+                      "AUD",
+                      "CAD"
                     ]
                   },
                   "merchantId": {
@@ -18308,7 +18310,8 @@
               "standard",
               "dynamic",
               "volume",
-              "percentage"
+              "percentage",
+              "package"
             ]
           },
           "paymentTerm": {
@@ -18825,10 +18828,11 @@
           "standard",
           "dynamic",
           "volume",
-          "percentage"
+          "percentage",
+          "package"
         ],
         "x-speakeasy-unknown-values": "allow",
-        "description": "Pricing model of a price as returned by the API. Includes the legacy models ('dynamic', 'percentage') retained for existing prices; 'standard' and 'volume' can be created (see PriceModelInput)."
+        "description": "Pricing model of a price as returned by the API. Includes the legacy models ('dynamic', 'percentage') retained for existing prices; 'standard', 'volume' and 'package' can be created (see PriceModelInput)."
       },
       "PriceProperties": {
         "type": "object",
@@ -18902,6 +18906,35 @@
             },
             "required": [
               "tiers"
+            ]
+          },
+          {
+            "title": "PackagePriceProperties",
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Package pricing model: usage is billed in whole blocks, rounded up once per window. Credit prices only.",
+            "properties": {
+              "blockSize": {
+                "type": "string",
+                "description": "Units in one block, as a decimal string greater than 0, capped at 6 decimal places and less than 1e65 in magnitude. Sample values: '10' bills in blocks of 10 units, '1000000' in blocks of a million."
+              },
+              "blockRate": {
+                "type": "string",
+                "description": "Credits charged per block, as a decimal string of zero or greater, capped at 6 decimal places and less than 1e65 in magnitude. Total per window = ceil(usage / blockSize) × blockRate: with blockSize '10' and blockRate '5', 11 units cost 10 credits and 10 units cost 5. A package is not additive, so two windows of 11 units cost 20 credits while one window of 22 costs 15."
+              },
+              "window": {
+                "type": "string",
+                "enum": [
+                  "billing_period"
+                ],
+                "x-speakeasy-unknown-values": "allow",
+                "description": "The span over which usage is rounded up to whole blocks. Only 'billing_period' is supported: usage is totalled over each billed period of the price and rounded up once. A package price must set pricingUnitId, and cannot set grantDiscountEnabled or invoiceDisplayGroup."
+              }
+            },
+            "required": [
+              "blockSize",
+              "blockRate",
+              "window"
             ]
           },
           {
@@ -19052,9 +19085,10 @@
         "type": "string",
         "enum": [
           "standard",
-          "volume"
+          "volume",
+          "package"
         ],
-        "description": "Pricing model accepted when creating or updating a price. 'standard' takes a single rate in properties.unitPrice; 'volume' takes a ladder of bands in properties.tiers. Percentage-style and revenue-share pricing are expressed with 'standard' plus a unit-price multiplier (e.g. 10% ⇒ unitPrice '0.1'). The legacy 'dynamic' and 'percentage' models remain billable and readable on existing prices but can no longer be created."
+        "description": "Pricing model accepted when creating or updating a price. 'standard' takes a single rate in properties.unitPrice; 'volume' takes a ladder of bands in properties.tiers; 'package' bills whole blocks and takes properties.blockSize, properties.blockRate and properties.window, and only on a credit price. Percentage-style and revenue-share pricing are expressed with 'standard' plus a unit-price multiplier (e.g. 10% ⇒ unitPrice '0.1'). The legacy 'dynamic' and 'percentage' models remain billable and readable on existing prices but can no longer be created."
       },
       "PriceFeatureInput": {
         "type": "object",
@@ -19968,7 +20002,7 @@
                 }
               }
             },
-            "description": "Payment session(s) for the customer to complete the purchase."
+            "description": "Payment session(s) for the customer to complete the purchase. Empty when the merchant has no settlement route."
           }
         }
       },
@@ -22442,7 +22476,7 @@
               "string",
               "null"
             ],
-            "description": "The yearly price uplift, in percent."
+            "description": "The yearly price uplift, in percent, from 0 to 10000. A contract with a higher uplift is kept as a draft with a `CONTRACT_UPLIFT_OUT_OF_RANGE` validation error and cannot be approved."
           },
           "note": {
             "type": [
@@ -22511,7 +22545,7 @@
           },
           "code": {
             "type": "string",
-            "description": "For example `LINE_ITEM_ARCHIVED`, `LINE_DATES_OUTSIDE_TERM` or `CONTRACT_RETILE_NOT_AVAILABLE`."
+            "description": "For example `LINE_ITEM_ARCHIVED`, `LINE_DATES_OUTSIDE_TERM` or `LINE_TERM_END_NOT_ON_WINDOW_BOUNDARY`."
           },
           "lineId": {
             "$ref": "#/components/schemas/ContractLineId"
@@ -22674,7 +22708,7 @@
               "string",
               "null"
             ],
-            "description": "The yearly price uplift, in percent."
+            "description": "The yearly price uplift, in percent, from 0 to 10000. A contract with a higher uplift is kept as a draft with a `CONTRACT_UPLIFT_OUT_OF_RANGE` validation error and cannot be approved."
           },
           "note": {
             "type": [
@@ -22974,7 +23008,7 @@
               "null"
             ],
             "pattern": "^\\d+(\\.\\d+)?$",
-            "description": "The yearly price uplift, in percent."
+            "description": "The yearly price uplift, in percent, from 0 to 10000. A contract with a higher uplift is kept as a draft with a `CONTRACT_UPLIFT_OUT_OF_RANGE` validation error and cannot be approved."
           },
           "note": {
             "type": [
@@ -23185,7 +23219,7 @@
               "null"
             ],
             "pattern": "^\\d+(\\.\\d+)?$",
-            "description": "The yearly price uplift, in percent."
+            "description": "The yearly price uplift, in percent, from 0 to 10000. A contract with a higher uplift is kept as a draft with a `CONTRACT_UPLIFT_OUT_OF_RANGE` validation error and cannot be approved."
           },
           "note": {
             "type": [
@@ -23691,7 +23725,7 @@
       },
       "LineCalculationSourceType": {
         "type": "string",
-        "description": "`interval`: a subscription price interval. `price`: a catalog price. `meter`: a billable metric read directly. `entitlement`: the grant engine's reading of an entitlement. `grant`: a grant. `adjustment`: a subscription adjustment. `line`: another line on the invoice. `contractLine`: the contract line a contract line item is rated from, with `ref` `contractLineId` and `asUsed` `fn`, the contract line's own rate before the uplift on a standard and a volume line alike, and `upliftFactor`; the rate billed is `fn` times `upliftFactor`, which an `uplift` step on the price states. `storedRow`: a figure the line already stored, with `reason`. `creditPool`: the credits a credit line drew from a customer's credit pool, with `ref` `poolId` and `pricingUnitId` and `asUsed` `credits`, `funded`, `overage` and `conversionRate`. `merchant`: an amount a merchant entered. `input` is reserved for a value from a system that is not a meter, with `ref` `name` and `eventId` and `asUsed` `value` and `unit`; nothing produces it yet. An open set, so it is a string rather than an enum: known values are `interval`, `price`, `meter`, `entitlement`, `grant`, `adjustment`, `line`, `contractLine`, `storedRow`, `creditPool`, `merchant`, and new values may be added."
+        "description": "`interval`: a subscription price interval. `price`: a catalog price. `meter`: a billable metric read directly. `entitlement`: the grant engine's reading of an entitlement. `grant`: a grant. `adjustment`: a subscription adjustment. `line`: another line on the invoice. `contractLine`: the contract line a contract line item is rated from, with `ref` `contractId`, `contractVersion` and `contractLineId`, the contract line version the line item was generated from, and `asUsed` `fn`, the contract line's own rate before the uplift on a standard and a volume line alike, and `upliftFactor`; the rate billed is `fn` times `upliftFactor`, which an `uplift` step on the price states. `storedRow`: a figure the line already stored, with `reason`. `creditPool`: the credits a credit line drew from a customer's credit pool, with `ref` `poolId` and `pricingUnitId` and `asUsed` `credits`, `funded`, `overage` and `conversionRate`. `merchant`: an amount a merchant entered. `input` is reserved for a value from a system that is not a meter, with `ref` `name` and `eventId` and `asUsed` `value` and `unit`; nothing produces it yet. An open set, so it is a string rather than an enum: known values are `interval`, `price`, `meter`, `entitlement`, `grant`, `adjustment`, `line`, `contractLine`, `storedRow`, `creditPool`, `merchant`, and new values may be added."
       },
       "LineCalculationStoredRowReason": {
         "type": "string",
@@ -23715,7 +23749,7 @@
           "asUsed": {
             "type": "object",
             "additionalProperties": true,
-            "description": "The values the calculation read from the resource. A `line` source has `amount`, and `unitPrice` where a step read the line's rate. A `contractLine` source has `fn` and `upliftFactor`."
+            "description": "The values the calculation read from the resource. A `line` source has `amount`, and `unitPrice` where a step read the line's rate. A `contractLine` source has `fn` and `upliftFactor`, and its `ref` has `contractId`, `contractVersion` and `contractLineId`."
           },
           "reason": {
             "$ref": "#/components/schemas/LineCalculationStoredRowReason"
@@ -24245,6 +24279,48 @@
           "paymentInFlight": {
             "type": "boolean",
             "description": "Whether a payment for this invoice is currently being processed (the payment session is in the 'processing' state). Clients should not offer manual 'mark as paid' while true. Only populated by GET /invoices/{id}."
+          },
+          "creditPools": {
+            "type": "array",
+            "description": "What this invoice's credit price lines drew from each credit pool, one entry per pool and never summed across pools. Present only when the invoice draws a pool whose draws are planned or issued. Only populated by GET /invoices/{id}.",
+            "items": {
+              "type": "object",
+              "required": [
+                "poolId",
+                "unit",
+                "used",
+                "included",
+                "overage",
+                "remaining"
+              ],
+              "properties": {
+                "poolId": {
+                  "type": "string",
+                  "description": "The credit pool ID"
+                },
+                "unit": {
+                  "type": "string",
+                  "description": "The short name of the pool's pricing unit, such as 'credits'. Every amount below is in this unit"
+                },
+                "used": {
+                  "type": "string",
+                  "description": "Credits the invoice's credit price lines drew in this period, as a decimal string. Equals included plus overage"
+                },
+                "included": {
+                  "type": "string",
+                  "description": "Credits of used that the pool's grants funded, as a decimal string"
+                },
+                "overage": {
+                  "type": "string",
+                  "description": "Credits of used that no grant funded, as a decimal string. Billed in money by the invoice's credit_overage lines"
+                },
+                "remaining": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "Credits the pool's grants still hold after this invoice's period, as a decimal string. Grants that end at or before the period end hold nothing, and a refill effective exactly at the period end is not counted. Null when an earlier period of the pool leaves the figure inexact"
+                }
+              }
+            }
           },
           "gracePeriodEnd": {
             "type": "string",

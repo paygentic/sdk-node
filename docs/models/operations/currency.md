@@ -13,5 +13,5 @@ let value: Currency = "EUR";
 ## Values
 
 ```typescript
-"USD" | "EUR" | "GBP" | "AUD"
+"USD" | "EUR" | "GBP" | "AUD" | "CAD"
 ```

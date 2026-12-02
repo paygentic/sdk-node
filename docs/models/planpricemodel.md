@@ -5,11 +5,11 @@
 ```typescript
 import { PlanPriceModel } from "@paygentic/sdk/models";
 
-let value: PlanPriceModel = "dynamic";
+let value: PlanPriceModel = "volume";
 ```
 
 ## Values
 
 ```typescript
-"standard" | "dynamic" | "volume" | "percentage"
+"standard" | "dynamic" | "volume" | "percentage" | "package"
 ```

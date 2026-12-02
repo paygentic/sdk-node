@@ -13,6 +13,7 @@ export const Currency = {
   Eur: "EUR",
   Gbp: "GBP",
   Aud: "AUD",
+  Cad: "CAD",
 } as const;
 /**
  * ISO 4217 currency code.

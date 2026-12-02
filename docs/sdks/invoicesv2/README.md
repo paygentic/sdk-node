@@ -884,7 +884,7 @@ run();
 
 Charge the customer's saved payment method again for an unpaid invoice.
 
-The invoice must be in status `ISSUED` or `PAYMENT_FAILED`, auto-charge must be on for its subscription (an invoice that belongs to a customer is never auto-charged), and the invoice must have a payment session. If not, the response is 400.
+The invoice must be in status `ISSUED` or `PAYMENT_FAILED`, auto-charge must be on for the invoice (for a subscription invoice, on its subscription; for an invoice that belongs to a customer, every contract version behind its lines must set `autoCharge`), and the invoice must have a payment session. If not, the response is 400.
 
 The response status tells you the result. Only 200 means that the charge succeeded. Every other response from this operation that has a `retry_payment_result` body has `success: false`, and `error.code` gives the reason:
 
