@@ -735,3 +735,13 @@ Based on:
 - [typescript v0.10.17] .
 ### Releases
 - [NPM v0.10.17] https://www.npmjs.com/package/@paygentic/sdk/v/0.10.17 - .
+
+## 2026-12-04 15:21:36
+### Changes
+Based on:
+- OpenAPI Doc  
+- Speakeasy CLI 1.761.4 (2.879.13) https://github.com/speakeasy-api/speakeasy
+### Generated
+- [typescript v0.10.18] .
+### Releases
+- [NPM v0.10.18] https://www.npmjs.com/package/@paygentic/sdk/v/0.10.18 - .

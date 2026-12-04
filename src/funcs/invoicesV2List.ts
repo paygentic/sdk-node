@@ -92,6 +92,7 @@ async function $do(
   const path = pathToFunc("/v2/invoices")();
 
   const query = encodeFormQuery({
+    "contractId": payload?.contractId,
     "customerId": payload?.customerId,
     "limit": payload?.limit,
     "merchantId": payload?.merchantId,

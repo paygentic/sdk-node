@@ -67,6 +67,10 @@ export type ListInvoicesRequest = {
    */
   customerId?: string | undefined;
   /**
+   * Filter to the invoices that carry at least one line item of this contract: a line generated from it, or a manual line added to one of its lines. Authorizes against the contract's merchant, as `customerId` does; a `customerId` or `merchantId` sent beside it narrows the list.
+   */
+  contractId?: string | undefined;
+  /**
    * Filter invoices by merchant ID
    */
   merchantId?: string | undefined;
@@ -106,6 +110,7 @@ export type ListInvoicesRequest$Outbound = {
   status?: string | undefined;
   subscriptionId?: string | undefined;
   customerId?: string | undefined;
+  contractId?: string | undefined;
   merchantId?: string | undefined;
 };
 
@@ -121,6 +126,7 @@ export const ListInvoicesRequest$outboundSchema: z.ZodType<
   status: ListInvoicesStatus$outboundSchema.optional(),
   subscriptionId: z.string().optional(),
   customerId: z.string().optional(),
+  contractId: z.string().optional(),
   merchantId: z.string().optional(),
 });
 

@@ -6,6 +6,10 @@ import * as z from "zod/v3";
 import { safeParse } from "../lib/schemas.js";
 import { ClosedEnum } from "../types/enums.js";
 import { Result as SafeParseResult } from "../types/fp.js";
+import {
+  ContractEntitlementBlocker,
+  ContractEntitlementBlocker$inboundSchema,
+} from "./contractentitlementblocker.js";
 import { SDKValidationError } from "./errors/sdkvalidationerror.js";
 
 export const ContractValidationErrorScope = {
@@ -22,7 +26,7 @@ export type ContractValidationErrorScope = ClosedEnum<
 export type ContractValidationError = {
   scope: ContractValidationErrorScope;
   /**
-   * For example `LINE_ITEM_ARCHIVED`, `LINE_DATES_OUTSIDE_TERM` or `LINE_TERM_END_NOT_ON_WINDOW_BOUNDARY`.
+   * For example `CONTRACT_CURRENCY_NOT_ENABLED`, `LINE_ITEM_ARCHIVED`, `LINE_DATES_OUTSIDE_TERM`, `LINE_NEGATIVE_RATE`, `LINE_ENTITLEMENT_FEATURE_CONFLICT` or `LINE_TERM_END_NOT_ON_WINDOW_BOUNDARY`.
    */
   code: string;
   /**
@@ -37,6 +41,10 @@ export type ContractValidationError = {
    * On `LINE_TERM_END_NOT_ON_WINDOW_BOUNDARY`, the two dates either side of the term end that a window boundary allows.
    */
   allowedDates?: Array<Date> | undefined;
+  /**
+   * On `LINE_ENTITLEMENT_FEATURE_CONFLICT` and `LINE_ENTITLEMENT_METER_CONFLICT`, what already holds the entitlement the line would collide with: a line of a contract, or an entitlement that no contract line owns, such as a subscription's.
+   */
+  conflicts?: Array<ContractEntitlementBlocker> | undefined;
   message: string;
 };
 
@@ -58,6 +66,7 @@ export const ContractValidationError$inboundSchema: z.ZodType<
   allowedDates: z.array(
     z.string().datetime({ offset: true }).transform(v => new Date(v)),
   ).optional(),
+  conflicts: z.array(ContractEntitlementBlocker$inboundSchema).optional(),
   message: z.string(),
 });
 

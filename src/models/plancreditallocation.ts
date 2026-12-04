@@ -6,6 +6,12 @@ import * as z from "zod/v3";
 import { safeParse } from "../lib/schemas.js";
 import { Result as SafeParseResult } from "../types/fp.js";
 import { SDKValidationError } from "./errors/sdkvalidationerror.js";
+import {
+  PlanCreditExpiry,
+  PlanCreditExpiry$inboundSchema,
+  PlanCreditExpiry$Outbound,
+  PlanCreditExpiry$outboundSchema,
+} from "./plancreditexpiry.js";
 
 export type PlanCreditAllocation = {
   /**
@@ -17,9 +23,13 @@ export type PlanCreditAllocation = {
    */
   amount: number;
   /**
-   * ISO 8601 duration (e.g. 'P1M') controlling how often the allocation's credits are re-minted on the customer's pool. Recurrence is opt-in: when omitted, the allocation is minted once at subscription activation and never refills — even on a recurring plan. Set this field explicitly for credits that should replenish each period.
+   * ISO 8601 duration (e.g. 'P1M') controlling how often the allocation's credits are refilled on the customer's pool. Recurrence is opt-in: when omitted, the allocation is minted once at subscription activation and never refills — even on a recurring plan. Set this field explicitly for credits that should replenish each period. Each refill is its own grant with its own expiry (see `expiry`).
    */
   recurrencePeriod?: string | undefined;
+  /**
+   * When each refill's credits expire. Optional on write and always returned on read; an allocation stored without one reads as `never`. `end_of_period` is accepted only with a `recurrencePeriod`.
+   */
+  expiry?: PlanCreditExpiry | undefined;
 };
 
 /** @internal */
@@ -31,12 +41,14 @@ export const PlanCreditAllocation$inboundSchema: z.ZodType<
   pricingUnitId: z.string(),
   amount: z.number(),
   recurrencePeriod: z.string().optional(),
+  expiry: PlanCreditExpiry$inboundSchema.optional(),
 });
 /** @internal */
 export type PlanCreditAllocation$Outbound = {
   pricingUnitId: string;
   amount: number;
   recurrencePeriod?: string | undefined;
+  expiry?: PlanCreditExpiry$Outbound | undefined;
 };
 
 /** @internal */
@@ -48,6 +60,7 @@ export const PlanCreditAllocation$outboundSchema: z.ZodType<
   pricingUnitId: z.string(),
   amount: z.number(),
   recurrencePeriod: z.string().optional(),
+  expiry: PlanCreditExpiry$outboundSchema.optional(),
 });
 
 export function planCreditAllocationToJSON(

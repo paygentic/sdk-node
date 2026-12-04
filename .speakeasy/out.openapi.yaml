@@ -9229,7 +9229,7 @@
         ],
         "summary": "Create",
         "operationId": "createContract",
-        "description": "Creates a contract as a draft for a customer of your merchant. Nothing is billed until the contract is approved. Both `autoApprove` values are required, with no default. A customer, item, billable metric or plan version of another merchant answers 404, and nothing is written.\n\nWith an `externalReference`, a create finds the contract that record already has. When there is one, the response is that contract, with status 200, and nothing is created. A rejected contract does not count: the record's next create makes a new contract. Sends of one record are handled one at a time. When two sends arrive together and the second waits too long for the first, it answers 409 `TRANSIENT_CONTENTION`: that is not a completed send, so send it again. A new contract answers 201.\n\nWith `autoApprove.contract: true`, the create needs the `contracts:approve` permission and answers 403 without it. A valid contract is then approved in the same request. When it is not valid, the contract stays a draft and `validation` lists the errors.",
+        "description": "Creates a contract as a draft for a customer of your merchant. Nothing is billed until the contract is approved. Both `autoApprove` values are required, with no default. A customer, item, billable metric or plan version of another merchant answers 404, and nothing is written.\n\nWith an `externalReference`, a create finds the contract that record already has. When there is one, the response is that contract, with status 200, and nothing is created. A rejected contract does not count: the record's next create makes a new contract. Sends of one record are handled one at a time. When two sends arrive together and the second waits too long for the first, it answers 409 `TRANSIENT_CONTENTION`: that is not a completed send, so send it again. A new contract answers 201.\n\nA `currency` the platform does not support answers 400 `CONTRACT_CURRENCY_NOT_SUPPORTED` naming it, and nothing is written. A supported `currency` your merchant has not enabled yet answers 201 with a draft, and `validation` holds a `CONTRACT_CURRENCY_NOT_ENABLED` entry on the field `currency`: the draft cannot be approved until you enable the currency.\n\nWith `autoApprove.contract: true`, the create needs the `contracts:approve` permission and answers 403 without it. A valid contract is then approved in the same request. When it is not valid, the contract stays a draft and `validation` lists the errors.",
         "requestBody": {
           "required": true,
           "content": {
@@ -9918,6 +9918,15 @@
           },
           {
             "in": "query",
+            "name": "contractId",
+            "schema": {
+              "type": "string",
+              "pattern": "^ctr_[a-zA-Z0-9]+$"
+            },
+            "description": "Filter to the invoices that carry at least one line item of this contract: a line generated from it, or a manual line added to one of its lines. Authorizes against the contract's merchant, as `customerId` does; a `customerId` or `merchantId` sent beside it narrows the list."
+          },
+          {
+            "in": "query",
             "name": "merchantId",
             "schema": {
               "$ref": "#/components/schemas/OrganizationId"
@@ -9983,7 +9992,8 @@
                       "subtotal": "0.00",
                       "tax": null,
                       "totalTax": "0.00",
-                      "unpaidAmount": "0.00"
+                      "unpaidAmount": "0.00",
+                      "accountingPaidAmount": "0.00"
                     }
                   ],
                   "pagination": {
@@ -10454,7 +10464,8 @@
                     "reconciledAt": "2024-03-01T10:00:00Z"
                   },
                   "totalTax": "111.11",
-                  "unpaidAmount": "1345.61"
+                  "unpaidAmount": "1345.61",
+                  "accountingPaidAmount": "0.00"
                 }
               }
             }
@@ -13287,7 +13298,7 @@
           "Merchant Data"
         ],
         "summary": "Reset a merchant's data",
-        "description": "With `scope: merchant`, deletes the merchant's customers and everything attached to them: subscriptions, invoices, line items, payments, entitlements, grants, orders, test clocks, usage events, invoice documents and, when tax is enabled, the documents in the merchant's Quaderno sandbox account. `keepCatalog: true` keeps the catalog (products, plans, prices, fees, features, billable metrics), and `keepCatalog: false` deletes it too; the merchant's configuration is always kept. With `scope: customer`, deletes one customer and what is attached to it; test clocks and the Quaderno account's documents are kept, since they belong to no single customer.\n\nA `204` means every delete is done or scheduled: usage events and Quaderno documents finish in the background, and usage events still being ingested while it runs can survive it. A `502` means a store outside Postgres failed; the customers are already out of the API, and calling again with the same body finishes the reset. Calling again is always safe. While a customer waits for that, its external id is free for a new customer to take; a retry then deletes usage events by customer id only.\n\nNot available in production.",
+        "description": "With `scope: merchant`, deletes the merchant's customers and everything attached to them: subscriptions, invoices, line items, payments, entitlements, grants, orders, test clocks, usage events, invoice documents and, when tax is enabled, the documents in the merchant's Quaderno sandbox account. `keepCatalog: true` keeps the catalog (products, plans, prices, fees, features, billable metrics), and `keepCatalog: false` deletes it too; the merchant's configuration is always kept. With `scope: customer`, deletes one customer and what is attached to it; test clocks and the Quaderno account's documents are kept, since they belong to no single customer.\n\nA `204` means every delete is done or scheduled: usage events and Quaderno documents finish in the background, and usage events still being ingested while it runs can survive it. A `502` means a store outside Postgres failed, or the Postgres delete stopped part way (it runs in bounded batches, so a stopped one leaves the rest for the next call); the customers are already out of the API, and calling again with the same body finishes the reset. Calling again is always safe. While a customer waits for that, its external id is free for a new customer to take; a retry then deletes usage events by customer id only.\n\nNot available in production.",
         "operationId": "resetMerchant",
         "parameters": [
           {
@@ -13329,7 +13340,7 @@
             "$ref": "#/components/responses/InternalServerError"
           },
           "502": {
-            "description": "A store outside Postgres failed, so the reset is incomplete. The error has `code: RESET_INCOMPLETE` and `details.pending`, a list of `usageEvents`, `invoiceDocuments` and `taxDocuments`. Call again with the same body to finish it.",
+            "description": "A store outside Postgres failed, or the Postgres delete stopped part way, so the reset is incomplete. The error has `code: RESET_INCOMPLETE` and `details.pending`, a list of `usageEvents`, `invoiceDocuments`, `taxDocuments` and `database`. Call again with the same body to finish it.",
             "content": {
               "application/json": {
                 "schema": {
@@ -18383,6 +18394,78 @@
         "type": "string",
         "description": "Unique identifier for a wallet namespace"
       },
+      "PlanCreditExpiryNever": {
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "never"
+            ]
+          }
+        },
+        "description": "The credits never expire."
+      },
+      "PlanCreditExpiryEndOfPeriod": {
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "end_of_period"
+            ]
+          }
+        },
+        "description": "Each refill's credits expire when the next refill takes effect. Requires a `recurrencePeriod` on the allocation."
+      },
+      "PlanCreditExpiryAfter": {
+        "type": "object",
+        "required": [
+          "type",
+          "duration"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "after"
+            ]
+          },
+          "duration": {
+            "type": "string",
+            "description": "ISO 8601 duration (e.g. 'P1Y') after the refill takes effect. At least one day and at most 100 years."
+          }
+        },
+        "description": "Each refill's credits expire a fixed time after the refill takes effect."
+      },
+      "PlanCreditExpiry": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/PlanCreditExpiryNever"
+          },
+          {
+            "$ref": "#/components/schemas/PlanCreditExpiryEndOfPeriod"
+          },
+          {
+            "$ref": "#/components/schemas/PlanCreditExpiryAfter"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "never": "#/components/schemas/PlanCreditExpiryNever",
+            "end_of_period": "#/components/schemas/PlanCreditExpiryEndOfPeriod",
+            "after": "#/components/schemas/PlanCreditExpiryAfter"
+          }
+        },
+        "description": "When each refill's credits expire. Optional on write and always returned on read; an allocation stored without one reads as `never`. `end_of_period` is accepted only with a `recurrencePeriod`."
+      },
       "PlanCreditAllocation": {
         "type": "object",
         "required": [
@@ -18401,7 +18484,10 @@
           },
           "recurrencePeriod": {
             "type": "string",
-            "description": "ISO 8601 duration (e.g. 'P1M') controlling how often the allocation's credits are re-minted on the customer's pool. Recurrence is opt-in: when omitted, the allocation is minted once at subscription activation and never refills — even on a recurring plan. Set this field explicitly for credits that should replenish each period."
+            "description": "ISO 8601 duration (e.g. 'P1M') controlling how often the allocation's credits are refilled on the customer's pool. Recurrence is opt-in: when omitted, the allocation is minted once at subscription activation and never refills — even on a recurring plan. Set this field explicitly for credits that should replenish each period. Each refill is its own grant with its own expiry (see `expiry`)."
+          },
+          "expiry": {
+            "$ref": "#/components/schemas/PlanCreditExpiry"
           }
         }
       },
@@ -22526,6 +22612,61 @@
           }
         }
       },
+      "ContractLineEntitlementBlocker": {
+        "type": "object",
+        "description": "A line of a contract holds the entitlement.",
+        "required": [
+          "kind",
+          "contractId",
+          "lineId"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "contractLine"
+            ]
+          },
+          "contractId": {
+            "type": "string",
+            "description": "The contract that holds the blocking line. It is the contract itself when two of its own lines collide."
+          },
+          "lineId": {
+            "$ref": "#/components/schemas/ContractLineId"
+          }
+        }
+      },
+      "ContractOwnerlessEntitlementBlocker": {
+        "type": "object",
+        "description": "An entitlement that no contract line owns, such as a subscription's, holds the entitlement.",
+        "required": [
+          "kind",
+          "entitlementId"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "entitlement"
+            ]
+          },
+          "entitlementId": {
+            "type": "string",
+            "description": "The id of the blocking entitlement."
+          }
+        }
+      },
+      "ContractEntitlementBlocker": {
+        "description": "What blocks a line's entitlement: a line of a contract, or an entitlement that no contract line owns.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ContractLineEntitlementBlocker"
+          },
+          {
+            "$ref": "#/components/schemas/ContractOwnerlessEntitlementBlocker"
+          }
+        ]
+      },
       "ContractValidationError": {
         "type": "object",
         "description": "One reason the version that waits cannot be approved.",
@@ -22545,7 +22686,7 @@
           },
           "code": {
             "type": "string",
-            "description": "For example `LINE_ITEM_ARCHIVED`, `LINE_DATES_OUTSIDE_TERM` or `LINE_TERM_END_NOT_ON_WINDOW_BOUNDARY`."
+            "description": "For example `CONTRACT_CURRENCY_NOT_ENABLED`, `LINE_ITEM_ARCHIVED`, `LINE_DATES_OUTSIDE_TERM`, `LINE_NEGATIVE_RATE`, `LINE_ENTITLEMENT_FEATURE_CONFLICT` or `LINE_TERM_END_NOT_ON_WINDOW_BOUNDARY`."
           },
           "lineId": {
             "$ref": "#/components/schemas/ContractLineId"
@@ -22561,6 +22702,14 @@
               "format": "date-time"
             },
             "description": "On `LINE_TERM_END_NOT_ON_WINDOW_BOUNDARY`, the two dates either side of the term end that a window boundary allows."
+          },
+          "conflicts": {
+            "type": "array",
+            "minItems": 1,
+            "description": "On `LINE_ENTITLEMENT_FEATURE_CONFLICT` and `LINE_ENTITLEMENT_METER_CONFLICT`, what already holds the entitlement the line would collide with: a line of a contract, or an entitlement that no contract line owns, such as a subscription's.",
+            "items": {
+              "$ref": "#/components/schemas/ContractEntitlementBlocker"
+            }
           },
           "message": {
             "type": "string"
@@ -24250,6 +24399,10 @@
             ],
             "description": "The object type"
           },
+          "accountingPaidAmount": {
+            "type": "string",
+            "description": "What the connected accounting system last showed paid or credited on this invoice, in the invoice's currency; \"0.00\" if never read. Keeps its last value after a disconnect. Counts toward what is owed only while status is ISSUED or PAYMENT_FAILED. For other statuses `status` is authoritative and this may differ, for example on an invoice marked paid in Paygentic but not yet in the accounting system."
+          },
           "autoApprove": {
             "type": "boolean",
             "description": "Whether this invoice auto-approves after calculation"
@@ -24334,7 +24487,7 @@
           "invoiceNumber": {
             "type": "string",
             "nullable": true,
-            "description": "The invoice number"
+            "description": "The invoice number. It is assigned when the invoice is issued, so it is null on an invoice that has not been issued yet, such as a `DRAFT`."
           },
           "itemCount": {
             "type": "integer",
@@ -24448,6 +24601,7 @@
             "enum": [
               "tax_unreconciled",
               "issuer_identity_incomplete",
+              "issuer_lookup_failed",
               "tax_component_unpriceable",
               "ledger_mismatch",
               "tax_provider_disagrees",
@@ -24455,7 +24609,7 @@
             ],
             "nullable": true,
             "x-speakeasy-unknown-values": "allow",
-            "description": "Why no Paygentic-rendered document exists for this invoice, or null when none was withheld. A tax-registered merchant's document is a compliance artefact, so it is withheld unless the recorded tax reconciles with the provider exactly and the registered issuer identity is complete. Non-null therefore always accompanies pdfSource `null`, and never `paygentic`: an invoice whose document is withheld is not served the provider's in its place, because recording that link would mark the invoice as already served and stop a later repair rendering ours. Use it to tell a withheld invoice apart from one that simply has no document yet — both report pdfSource `null`, and only a withheld one names why. An invoice issued before Paygentic rendered every document can report pdfSource `tax_provider` with no reason, and needs no repair. Both an invoice with no document and a withheld one can be repaired by POST /v2/invoices/{id}/generate-pdf. `tax_unreconciled`: the provider's tax figure was never recorded against this invoice. `issuer_identity_incomplete`: the registered legal name, tax ID or address could not be read. `tax_component_unpriceable`: a recorded tax component carried no presentable amount. `ledger_mismatch`: the recorded tax figures and the invoice's own totals disagree. `tax_provider_disagrees`: the provider re-read its filing and reported a different tax to the one this invoice was charged — terminal, because correcting an issued invoice is a credit note's job, so retrying the repair cannot clear it. New values may be added, so treat an unrecognised one as withheld rather than failing."
+            "description": "Why no Paygentic-rendered document exists for this invoice, or null when none was withheld. A tax-registered merchant's document is a compliance artefact, so it is withheld unless the recorded tax reconciles with the provider exactly and the registered issuer identity is complete. Non-null therefore always accompanies pdfSource `null`, and never `paygentic`: an invoice whose document is withheld is not served the provider's in its place, because recording that link would mark the invoice as already served and stop a later repair rendering ours. Use it to tell a withheld invoice apart from one that simply has no document yet — both report pdfSource `null`, and only a withheld one names why. An invoice issued before Paygentic rendered every document can report pdfSource `tax_provider` with no reason, and needs no repair. Both an invoice with no document and a withheld one can be repaired by POST /v2/invoices/{id}/generate-pdf. `tax_unreconciled`: the provider's tax figure was never recorded against this invoice. `issuer_identity_incomplete`: the registered legal name, tax ID or address is missing from the tax registration. `issuer_lookup_failed`: the tax registration could not be read from the provider, and the read is retried automatically for up to 3 days; it needs no action from you in that time. `tax_component_unpriceable`: a recorded tax component carried no presentable amount. `ledger_mismatch`: the recorded tax figures and the invoice's own totals disagree. `tax_provider_disagrees`: the provider re-read its filing and reported a different tax to the one this invoice was charged — terminal, because correcting an issued invoice is a credit note's job, so retrying the repair cannot clear it. New values may be added, so treat an unrecognised one as withheld rather than failing."
           },
           "periodEnd": {
             "type": "string",
