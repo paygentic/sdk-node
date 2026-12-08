@@ -32,7 +32,7 @@ import { Result } from "../types/fp.js";
  * @remarks
  * Edits the draft while the contract was never approved. Once it is approved, the first PATCH opens a pending change as a copy of the version in force with the fields sent applied, and later PATCHes edit that change. The version in force does not change until the pending change is approved.
  *
- * Send `basedOnUpdatedAt` with the `updatedAt` you read, to edit a draft or a pending change. Without it, a contract that has one answers 409 `CONTRACT_PENDING_CHANGE_EXISTS`. A draft that changed since you read it answers 409 `CONTRACT_CHANGED`. A rejected contract answers 409 `CONTRACT_NOT_PENDING`.
+ * Send `basedOnUpdatedAt` with the `updatedAt` you read, to edit a draft or a pending change. Without it, a contract that has one answers 409 `CONTRACT_PENDING_CHANGE_EXISTS`. A draft that changed since you read it answers 409 `CONTRACT_CHANGED`. A rejected contract answers 409 `CONTRACT_NOT_PENDING`. With `autoApprove.contract: true`, a change whose end runs past the start of the contract's renewal answers 409 `CONTRACT_RENEWED`, naming the renewal in `details.renewedBy`, and nothing is written.
  *
  * When you send `lines`, they are the complete set. A line you leave out is removed. Without `lines`, the lines stay as they are. The customer and the currency cannot change: send the same value or leave them out, else the response is 400 `CONTRACT_FIELD_FIXED`.
  *

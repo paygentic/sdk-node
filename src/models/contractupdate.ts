@@ -35,6 +35,10 @@ export type ContractUpdate = {
    */
   customerId?: string | undefined;
   currency?: string | undefined;
+  /**
+   * Fixed at create: a value other than the contract's own is refused.
+   */
+  renewalOf?: string | null | undefined;
   name?: string | undefined;
   contractStart?: Date | undefined;
   contractEnd?: Date | undefined;
@@ -43,13 +47,17 @@ export type ContractUpdate = {
    */
   billingAnchor?: Date | null | undefined;
   /**
-   * The date billing starts. Null: the contract start.
+   * The date billing starts. Null: the contract start. A rate in force then counts its yearly uplift from the contract year of this date, because a price imported mid-term already carries the earlier uplifts.
    */
   billingStartsAt?: Date | null | undefined;
   /**
    * The yearly price uplift, in percent, from 0 to 10000. A contract with a higher uplift is kept as a draft with a `CONTRACT_UPLIFT_OUT_OF_RANGE` validation error and cannot be approved.
    */
   upliftPercent?: string | null | undefined;
+  /**
+   * The term of each renewal: `off`, or an ISO 8601 duration of one day or more, such as `P1Y`. Changed like any other field, through the pending change.
+   */
+  autoRenewal?: string | undefined;
   note?: string | null | undefined;
   /**
    * Charge the invoices with the customer's stored payment method.
@@ -130,12 +138,14 @@ export function contractUpdateLineToJSON(
 export type ContractUpdate$Outbound = {
   customerId?: string | undefined;
   currency?: string | undefined;
+  renewalOf?: string | null | undefined;
   name?: string | undefined;
   contractStart?: string | undefined;
   contractEnd?: string | undefined;
   billingAnchor?: string | null | undefined;
   billingStartsAt?: string | null | undefined;
   upliftPercent?: string | null | undefined;
+  autoRenewal?: string | undefined;
   note?: string | null | undefined;
   autoCharge?: boolean | undefined;
   bankTransferOnly?: boolean | undefined;
@@ -160,6 +170,7 @@ export const ContractUpdate$outboundSchema: z.ZodType<
 > = z.object({
   customerId: z.string().optional(),
   currency: z.string().optional(),
+  renewalOf: z.nullable(z.string()).optional(),
   name: z.string().optional(),
   contractStart: z.date().transform(v => v.toISOString()).optional(),
   contractEnd: z.date().transform(v => v.toISOString()).optional(),
@@ -168,6 +179,7 @@ export const ContractUpdate$outboundSchema: z.ZodType<
   billingStartsAt: z.nullable(z.date().transform(v => v.toISOString()))
     .optional(),
   upliftPercent: z.nullable(z.string()).optional(),
+  autoRenewal: z.string().optional(),
   note: z.nullable(z.string()).optional(),
   autoCharge: z.boolean().optional(),
   bankTransferOnly: z.boolean().optional(),

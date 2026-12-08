@@ -9,12 +9,28 @@ import { ClosedEnum } from "../../types/enums.js";
 import { Result as SafeParseResult } from "../../types/fp.js";
 import { SDKValidationError } from "../errors/sdkvalidationerror.js";
 
+/**
+ * Whether a contract line for this item renews with its contract when the line does not say. include renews it, exclude ends it with the contract. When null, a one-off line is excluded and any other line is included. Send null to clear it.
+ */
+export const UpdateItemRenewal = {
+  Include: "include",
+  Exclude: "exclude",
+} as const;
+/**
+ * Whether a contract line for this item renews with its contract when the line does not say. include renews it, exclude ends it with the contract. When null, a one-off line is excluded and any other line is included. Send null to clear it.
+ */
+export type UpdateItemRenewal = ClosedEnum<typeof UpdateItemRenewal>;
+
 export type UpdateItemRequestBody = {
   name?: string | undefined;
   /**
    * The product this item belongs to.
    */
   catalogId?: string | null | undefined;
+  /**
+   * Whether a contract line for this item renews with its contract when the line does not say. include renews it, exclude ends it with the contract. When null, a one-off line is excluded and any other line is included. Send null to clear it.
+   */
+  renewal?: UpdateItemRenewal | null | undefined;
   /**
    * Set to true to retire this item from your catalog, or false to restore it. Archived items remain readable and continue to resolve on historical invoices. Archiving also releases this item's claim on its external codes: any reference it holds as primary becomes non-primary, freeing that (provider, externalId) for a replacement item while the reference stays attached so this item's own invoice lines keep resolving it. Restoring the item does not reclaim primary status. Archiving is rejected while live billableMetrics or fees are anchored to the item — re-tag or retire those charges first.
    */
@@ -58,9 +74,15 @@ export type UpdateItemDetails = {
 };
 
 /** @internal */
+export const UpdateItemRenewal$outboundSchema: z.ZodNativeEnum<
+  typeof UpdateItemRenewal
+> = z.nativeEnum(UpdateItemRenewal);
+
+/** @internal */
 export type UpdateItemRequestBody$Outbound = {
   name?: string | undefined;
   catalogId?: string | null | undefined;
+  renewal?: string | null | undefined;
   archived?: boolean | undefined;
   metadata?: { [k: string]: any } | undefined;
 };
@@ -73,6 +95,7 @@ export const UpdateItemRequestBody$outboundSchema: z.ZodType<
 > = z.object({
   name: z.string().optional(),
   catalogId: z.nullable(z.string()).optional(),
+  renewal: z.nullable(UpdateItemRenewal$outboundSchema).optional(),
   archived: z.boolean().optional(),
   metadata: z.record(z.any()).optional(),
 });

@@ -31,7 +31,7 @@ export type CreateCreditPoolGrantRequestBody = {
    */
   expiresAt?: Date | undefined;
   /**
-   * Idempotency key; a repeat with the same key returns the existing grant.
+   * Idempotency key; a repeat with the same key returns the existing grant. Keys starting with `sub-refill:` or `sub-activate:` are reserved for Paygentic and are refused with a 400.
    */
   idempotencyKey?: string | undefined;
 };

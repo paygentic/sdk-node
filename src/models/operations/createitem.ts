@@ -3,6 +3,19 @@
  */
 
 import * as z from "zod/v3";
+import { ClosedEnum } from "../../types/enums.js";
+
+/**
+ * Whether a contract line for this item renews with its contract when the line does not say. include renews it, exclude ends it with the contract. When null, a one-off line is excluded and any other line is included.
+ */
+export const CreateItemRenewal = {
+  Include: "include",
+  Exclude: "exclude",
+} as const;
+/**
+ * Whether a contract line for this item renews with its contract when the line does not say. include renews it, exclude ends it with the contract. When null, a one-off line is excluded and any other line is included.
+ */
+export type CreateItemRenewal = ClosedEnum<typeof CreateItemRenewal>;
 
 export type CreateItemRequest = {
   /**
@@ -18,16 +31,26 @@ export type CreateItemRequest = {
    */
   catalogId?: string | undefined;
   /**
+   * Whether a contract line for this item renews with its contract when the line does not say. include renews it, exclude ends it with the contract. When null, a one-off line is excluded and any other line is included.
+   */
+  renewal?: CreateItemRenewal | null | undefined;
+  /**
    * Optional key-value metadata
    */
   metadata?: { [k: string]: any } | undefined;
 };
 
 /** @internal */
+export const CreateItemRenewal$outboundSchema: z.ZodNativeEnum<
+  typeof CreateItemRenewal
+> = z.nativeEnum(CreateItemRenewal);
+
+/** @internal */
 export type CreateItemRequest$Outbound = {
   merchantId: string;
   name: string;
   catalogId?: string | undefined;
+  renewal?: string | null | undefined;
   metadata?: { [k: string]: any } | undefined;
 };
 
@@ -40,6 +63,7 @@ export const CreateItemRequest$outboundSchema: z.ZodType<
   merchantId: z.string(),
   name: z.string(),
   catalogId: z.string().optional(),
+  renewal: z.nullable(CreateItemRenewal$outboundSchema).optional(),
   metadata: z.record(z.any()).optional(),
 });
 

@@ -24,13 +24,17 @@ export type ContractPendingChange = {
    */
   billingAnchor: Date | null;
   /**
-   * The date billing starts, when it is not the contract start.
+   * The date billing starts, when it is not the contract start. A rate in force then counts its yearly uplift from the contract year of this date, because a price imported mid-term already carries the earlier uplifts.
    */
   billingStartsAt: Date | null;
   /**
    * The yearly price uplift, in percent, from 0 to 10000. A contract with a higher uplift is kept as a draft with a `CONTRACT_UPLIFT_OUT_OF_RANGE` validation error and cannot be approved.
    */
   upliftPercent: string | null;
+  /**
+   * The term of each renewal: `off`, or an ISO 8601 duration such as `P1Y`.
+   */
+  autoRenewal?: string | undefined;
   note: string | null;
   autoCharge: boolean;
   bankTransferOnly: boolean;
@@ -71,6 +75,7 @@ export const ContractPendingChange$inboundSchema: z.ZodType<
     z.string().datetime({ offset: true }).transform(v => new Date(v)),
   ),
   upliftPercent: z.nullable(z.string()),
+  autoRenewal: z.string().optional(),
   note: z.nullable(z.string()),
   autoCharge: z.boolean(),
   bankTransferOnly: z.boolean(),

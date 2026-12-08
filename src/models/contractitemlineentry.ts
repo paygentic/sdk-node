@@ -9,6 +9,10 @@ import {
   ContractLinePrice$outboundSchema,
 } from "./contractlineprice.js";
 import {
+  ContractLineRenewal,
+  ContractLineRenewal$outboundSchema,
+} from "./contractlinerenewal.js";
+import {
   ContractPaymentTerm,
   ContractPaymentTerm$outboundSchema,
 } from "./contractpaymentterm.js";
@@ -70,11 +74,11 @@ export type ContractItemLineEntry = {
    */
   invoiceOffsetDays?: number | null | undefined;
   /**
-   * The feature the line grants, when it grants one.
+   * The feature the line grants, when it grants one. Only a line with a billable metric takes one: else `validation` reports LINE_ENTITLEMENT_WITHOUT_METRIC and approval is refused.
    */
   featureId?: string | null | undefined;
   /**
-   * The entitlement the line grants, as a plan price states it.
+   * The entitlement the line grants, as a plan price states it. Only a line with a billable metric takes one: else `validation` reports LINE_ENTITLEMENT_WITHOUT_METRIC and approval is refused.
    */
   entitlementTemplate?: { [k: string]: any } | null | undefined;
   /**
@@ -101,6 +105,10 @@ export type ContractItemLineEntry = {
    * The label of an outside-scope supply on the invoice.
    */
   outsideScopeLabel?: string | null | undefined;
+  /**
+   * Whether the line is copied into the contract's renewal: `include` copies it, `exclude` ends it with the contract.
+   */
+  renewal?: ContractLineRenewal | undefined;
 };
 
 /** @internal */
@@ -124,6 +132,7 @@ export type ContractItemLineEntry$Outbound = {
   rateType?: string | undefined;
   supplyScope?: string | undefined;
   outsideScopeLabel?: string | null | undefined;
+  renewal?: string | undefined;
 };
 
 /** @internal */
@@ -152,6 +161,7 @@ export const ContractItemLineEntry$outboundSchema: z.ZodType<
   rateType: ContractRateType$outboundSchema.optional(),
   supplyScope: ContractSupplyScope$outboundSchema.optional(),
   outsideScopeLabel: z.nullable(z.string()).optional(),
+  renewal: ContractLineRenewal$outboundSchema.optional(),
 });
 
 export function contractItemLineEntryToJSON(

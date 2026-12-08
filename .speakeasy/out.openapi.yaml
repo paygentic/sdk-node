@@ -5733,7 +5733,7 @@
                   "idempotencyKey": {
                     "type": "string",
                     "maxLength": 255,
-                    "description": "Idempotency key; a repeat with the same key returns the existing grant."
+                    "description": "Idempotency key; a repeat with the same key returns the existing grant. Keys starting with `sub-refill:` or `sub-activate:` are reserved for Paygentic and are refused with a 400."
                   }
                 }
               }
@@ -9274,7 +9274,7 @@
             "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "The `code` field gives the cause. `CONTRACT_REFERENCE_CUSTOMER_MISMATCH`: the `externalReference` already has a contract that was not rejected, for another customer of your merchant, and nothing is written. `TRANSIENT_CONTENTION`: another create of the same record was in progress; send the request again.",
+            "description": "The `code` field gives the cause. `CONTRACT_REFERENCE_CUSTOMER_MISMATCH`: the `externalReference` already has a contract that was not rejected, for another customer of your merchant, and nothing is written. `CONTRACT_ALREADY_RENEWED`: the contract in `renewalOf` already has a renewal that was not rejected, named in `details.renewedBy`. `TRANSIENT_CONTENTION`: another create of the same record was in progress; send the request again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9457,7 +9457,7 @@
         ],
         "summary": "Update",
         "operationId": "updateContract",
-        "description": "Edits the draft while the contract was never approved. Once it is approved, the first PATCH opens a pending change as a copy of the version in force with the fields sent applied, and later PATCHes edit that change. The version in force does not change until the pending change is approved.\n\nSend `basedOnUpdatedAt` with the `updatedAt` you read, to edit a draft or a pending change. Without it, a contract that has one answers 409 `CONTRACT_PENDING_CHANGE_EXISTS`. A draft that changed since you read it answers 409 `CONTRACT_CHANGED`. A rejected contract answers 409 `CONTRACT_NOT_PENDING`.\n\nWhen you send `lines`, they are the complete set. A line you leave out is removed. Without `lines`, the lines stay as they are. The customer and the currency cannot change: send the same value or leave them out, else the response is 400 `CONTRACT_FIELD_FIXED`.\n\nWhen the draft or the pending change, with this PATCH applied, has `autoApprove.contract: true`, the PATCH needs the `contracts:approve` permission and answers 403 without it. This is so even when the body does not send `autoApprove`, for example a rename of a contract that already auto-approves. Such a PATCH approves a draft in the same request when its content is valid. When it is not valid, the draft stays waiting and `validation` lists the errors. A pending change to an approved contract is approved the same way, and its terms apply from each line's next billing moment. When an invoice of the contract is being calculated, the PATCH answers 409 `CONTRACT_INVOICE_CALCULATING` and writes nothing; retry it in a moment.",
+        "description": "Edits the draft while the contract was never approved. Once it is approved, the first PATCH opens a pending change as a copy of the version in force with the fields sent applied, and later PATCHes edit that change. The version in force does not change until the pending change is approved.\n\nSend `basedOnUpdatedAt` with the `updatedAt` you read, to edit a draft or a pending change. Without it, a contract that has one answers 409 `CONTRACT_PENDING_CHANGE_EXISTS`. A draft that changed since you read it answers 409 `CONTRACT_CHANGED`. A rejected contract answers 409 `CONTRACT_NOT_PENDING`. With `autoApprove.contract: true`, a change whose end runs past the start of the contract's renewal answers 409 `CONTRACT_RENEWED`, naming the renewal in `details.renewedBy`, and nothing is written.\n\nWhen you send `lines`, they are the complete set. A line you leave out is removed. Without `lines`, the lines stay as they are. The customer and the currency cannot change: send the same value or leave them out, else the response is 400 `CONTRACT_FIELD_FIXED`.\n\nWhen the draft or the pending change, with this PATCH applied, has `autoApprove.contract: true`, the PATCH needs the `contracts:approve` permission and answers 403 without it. This is so even when the body does not send `autoApprove`, for example a rename of a contract that already auto-approves. Such a PATCH approves a draft in the same request when its content is valid. When it is not valid, the draft stays waiting and `validation` lists the errors. A pending change to an approved contract is approved the same way, and its terms apply from each line's next billing moment. When an invoice of the contract is being calculated, the PATCH answers 409 `CONTRACT_INVOICE_CALCULATING` and writes nothing; retry it in a moment.",
         "parameters": [
           {
             "in": "path",
@@ -9518,7 +9518,7 @@
           "Contracts"
         ],
         "summary": "Approve or reject",
-        "description": "Approves or rejects the draft of a contract that was never approved, or the change that waits beside an approved contract. Needs the `contracts:approve` permission, whoever wrote the contract. Send the `updatedAt` of the version you read as `basedOnUpdatedAt`.\n\n`approve` writes every line item of the whole term in one transaction, and the contract becomes the version in force with the approver and the time recorded. The approval time is read from the customer's test clock when it has one. Approving a change to a contract that is already approved writes every line again from its first window not on an invoice that has reached `DRAFT`: line items on a `CLOSING` or `CLOSED` invoice that has no invoice number yet come off it, and line items on an invoice that has a number, or on a `DRAFT` or later invoice, do not change. It answers 409 `CONTRACT_INVOICE_CALCULATING` and changes nothing when a line item it would change is on an invoice being calculated; retry the approval a moment later. `reject` ends a draft as `rejected`, or discards a pending change and leaves the version in force as it was.\n\n409 carries a `code`. `CONTRACT_NOT_PENDING`: nothing waits for a decision, because the contract was decided or rejected. `CONTRACT_CHANGED`: the version changed after you read it. `CONTRACT_INVALID`: the content has validation errors, listed in `details.errors`. Each 409 leaves the contract as it was.",
+        "description": "Approves or rejects the draft of a contract that was never approved, or the change that waits beside an approved contract. Needs the `contracts:approve` permission, whoever wrote the contract. Send the `updatedAt` of the version you read as `basedOnUpdatedAt`.\n\n`approve` writes every line item of the whole term in one transaction, and the contract becomes the version in force with the approver and the time recorded. The approval time is read from the customer's test clock when it has one. Approving a change to a contract that is already approved writes every line again from its first window not yet billed: line items on a `CLOSING` or `CLOSED` invoice come off it, and line items on an invoice past `DRAFT` do not change. A `DRAFT` invoice that the change would bill differently is cancelled, and all its lines go back to be invoiced again with the changed ones on the next collection; a `DRAFT` the change bills the same is left as it is. It answers 409 `CONTRACT_INVOICE_CALCULATING` and changes nothing when a line item it would change is on an invoice being calculated; retry the approval a moment later. `reject` ends a draft as `rejected`, or discards a pending change and leaves the version in force as it was.\n\n409 carries a `code`. `CONTRACT_NOT_PENDING`: nothing waits for a decision, because the contract was decided or rejected. `CONTRACT_CHANGED`: the version changed after you read it. `CONTRACT_INVALID`: the content has validation errors, listed in `details.errors`. `CONTRACT_RENEWED`: the contract has a renewal, named in `details.renewedBy`, and the change's end (`contractEnd`, or an earlier `terminatedAt`) runs past the renewal's start; reject the renewal, or terminate it at its start, first. Each 409 leaves the contract as it was.",
         "operationId": "decideContract",
         "parameters": [
           {
@@ -9581,7 +9581,7 @@
         ],
         "summary": "Projected invoices",
         "operationId": "getContractProjected",
-        "description": "Returns the invoices the contract would produce, grouped as the invoice collector groups them, and writes nothing. It reads the pending change when one waits for approval and the contract in force otherwise. From a line's next billing moment a pending change shows its new amounts; before it, the amounts of the contract in force. An invoice is one customer, currency, `autoCharge`, `bankTransferOnly`, `autoApprove.invoices`, invoice date and charge date, so a renewal invoiced early is apart from usage charged on the same day. The dates read on the customer's clock: an invoice date that has passed is shown as now. A metered line shows its rate in `unitPrice` and has no `quantity` or `subtotal` until the usage is measured. `paymentTermDays` is the larger of the customer's term (else the merchant's) and the days from the invoice date to the charge date. A rejected contract has no invoices. A draft with content no invoice can be generated from answers 400 `CONTRACT_LINE_NOT_PROJECTABLE`.",
+        "description": "Returns the invoices the contract would produce, grouped as the invoice collector groups them, and writes nothing. It reads the pending change when one waits for approval and the contract in force otherwise. From a line's next billing moment a pending change shows its new amounts; before it, the amounts of the contract in force. A window already on an invoice, whatever its status, is not listed: the contract's invoices show it. When approving the pending change would take a window off its invoice (a draft, or an invoice not yet a draft), its replacement is listed, and so is every other fee or usage window of the contract on a draft that approval cancels. An invoice is one customer, currency, `autoCharge`, `bankTransferOnly`, `autoApprove.invoices`, invoice date and charge date, so a renewal invoiced early is apart from usage charged on the same day. The dates read on the customer's clock: an invoice date that has passed is shown as now. A metered line shows its rate in `unitPrice` and has no `quantity` or `subtotal` until the usage is measured. `paymentTermDays` is the larger of the customer's term (else the merchant's) and the days from the invoice date to the charge date. A rejected contract has no invoices. A draft with content no invoice can be generated from answers 400 `CONTRACT_LINE_NOT_PROJECTABLE`.",
         "parameters": [
           {
             "in": "path",
@@ -10162,7 +10162,7 @@
           "Invoices V2"
         ],
         "summary": "Create Manual Line Item",
-        "description": "Create a manual line item: an ad-hoc charge or credit that flows through the same collection pipeline as generated items. Exactly one of subscriptionId, contractLineId, customerId or invoiceId must be provided. A line with contractLineId belongs to that line of an approved contract, at the version in force, and is in the contract's currency; it is refused with 404 when no contract of yours holds the line, and with 409 when the contract was never approved or the version in force no longer has the line. Two lines may share one contract line and periodStart. A line with customerId alone belongs to the customer only: it is collected at its invoiceAt onto an invoice of the customer, one per currency, which stops at DRAFT for approval and is not charged automatically.",
+        "description": "Create a manual line item: an ad-hoc charge or credit that flows through the same collection pipeline as generated items. Exactly one of subscriptionId, contractLineId, customerId or invoiceId must be provided. A line with contractLineId belongs to that line of an approved contract, at the version in force, and is in the contract's currency; it is refused with 404 when no contract of yours holds the line, and with 409 when the contract was never approved or the version in force no longer has the line. Two lines may share one contract line and periodStart. A line with customerId alone belongs to the customer only: it is collected at its invoiceAt onto an invoice of the customer, one per currency, which stops at DRAFT for approval and is not charged automatically. A line with invoiceId goes on that invoice while it is ACTIVE, CLOSING or DRAFT; a DRAFT is calculated again with the line before it can be approved.",
         "operationId": "createLineItem",
         "x-rate-limit": {
           "max": 60,
@@ -10223,7 +10223,7 @@
             "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "The `code` field gives the cause when one applies. `TRANSIENT_CONTENTION`: another approval or collection holds the billing lock of the customer; nothing is written, so send the request again with the same `idempotencyKey`. Every other 409 is final and a retry gets the same answer: the contract was never approved or its version in force no longer has the line, the invoice is not ACTIVE or CLOSING, or the `idempotencyKey` was already used with different parameters.",
+            "description": "The `code` field gives the cause when one applies. `TRANSIENT_CONTENTION`: another approval or collection holds the billing lock of the customer; nothing is written, so send the request again with the same `idempotencyKey`. `INVOICE_BEING_CALCULATED`: the invoice is CLOSED or CALCULATING, for example a DRAFT that took a line a moment ago; nothing is written, so send the line again in a few seconds. It is taken if the invoice is DRAFT by then; an invoice that has moved on, to APPROVED for example, refuses it for good. `INVOICE_TAX_DOCUMENT_FILED`: the invoice is a DRAFT filed with the tax provider when it closed, before filing moved to issue; it cannot take a line, so add the line to the subscription or the customer for their next invoice, or approve this one and correct it with a credit note. `INVOICE_SUBSCRIPTION_TERMINATED`: the invoice is a subscription's DRAFT, and the subscription was terminated after it was calculated, at a date inside its period; it cannot be calculated again, so add the line to the customer for their next invoice, or approve this one and correct it with a credit note. Every other 409 is final and a retry gets the same answer: the contract was never approved or its version in force no longer has the line, the invoice is in a status that takes no line, or the `idempotencyKey` was already used with different parameters.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13728,6 +13728,18 @@
                     "$ref": "#/components/schemas/ProductId",
                     "description": "The product this item belongs to."
                   },
+                  "renewal": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "include",
+                      "exclude",
+                      null
+                    ],
+                    "description": "Whether a contract line for this item renews with its contract when the line does not say. include renews it, exclude ends it with the contract. When null, a one-off line is excluded and any other line is included."
+                  },
                   "metadata": {
                     "type": "object",
                     "additionalProperties": true,
@@ -13945,6 +13957,18 @@
                     "pattern": "^prod_[a-zA-Z0-9]+$",
                     "nullable": true,
                     "description": "The product this item belongs to."
+                  },
+                  "renewal": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "include",
+                      "exclude",
+                      null
+                    ],
+                    "description": "Whether a contract line for this item renews with its contract when the line does not say. include renews it, exclude ends it with the contract. When null, a one-off line is excluded and any other line is included. Send null to clear it."
                   },
                   "archived": {
                     "type": "boolean",
@@ -22365,6 +22389,15 @@
         "x-speakeasy-unknown-values": "allow",
         "description": "Whether the supply is in the scope of tax."
       },
+      "ContractLineRenewal": {
+        "type": "string",
+        "enum": [
+          "include",
+          "exclude"
+        ],
+        "title": "ContractLineRenewal",
+        "description": "Whether the line is copied into the contract's renewal: `include` copies it, `exclude` ends it with the contract."
+      },
       "ContractLine": {
         "type": "object",
         "description": "A line of a contract as stored: the rate, the quantity and the dates it bills on.",
@@ -22506,6 +22539,9 @@
               "string",
               "null"
             ]
+          },
+          "renewal": {
+            "$ref": "#/components/schemas/ContractLineRenewal"
           }
         }
       },
@@ -22555,7 +22591,7 @@
               "null"
             ],
             "format": "date-time",
-            "description": "The date billing starts, when it is not the contract start."
+            "description": "The date billing starts, when it is not the contract start. A rate in force then counts its yearly uplift from the contract year of this date, because a price imported mid-term already carries the earlier uplifts."
           },
           "upliftPercent": {
             "type": [
@@ -22563,6 +22599,10 @@
               "null"
             ],
             "description": "The yearly price uplift, in percent, from 0 to 10000. A contract with a higher uplift is kept as a draft with a `CONTRACT_UPLIFT_OUT_OF_RANGE` validation error and cannot be approved."
+          },
+          "autoRenewal": {
+            "type": "string",
+            "description": "The term of each renewal: `off`, or an ISO 8601 duration such as `P1Y`."
           },
           "note": {
             "type": [
@@ -22755,6 +22795,35 @@
           }
         }
       },
+      "ContractWarning": {
+        "type": "object",
+        "description": "A note on the pending change that never stops an approval. `CONTRACT_HAS_RENEWAL`: the contract has a renewal, which copied its lines when it was created and does not take this change; make the change on the renewal too.",
+        "required": [
+          "code",
+          "renewalContractId",
+          "renewalContractStart",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "CONTRACT_HAS_RENEWAL"
+            ],
+            "title": "ContractWarningCode"
+          },
+          "renewalContractId": {
+            "$ref": "#/components/schemas/ContractId"
+          },
+          "renewalContractStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "Contract": {
         "type": "object",
         "description": "A set of priced lines with a fixed term, owned by one customer and billed in one currency. The fields show the version in force: the last approved one, or the draft while nothing is approved yet. A change that waits for approval is in `pendingChange`.",
@@ -22807,6 +22876,28 @@
           "currency": {
             "type": "string"
           },
+          "renewalOf": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContractId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The contract this one renews, or null."
+          },
+          "renewedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContractId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The renewal of this contract that was not rejected, or null."
+          },
           "status": {
             "$ref": "#/components/schemas/ContractStatus"
           },
@@ -22850,7 +22941,7 @@
               "null"
             ],
             "format": "date-time",
-            "description": "The date billing starts, when it is not the contract start."
+            "description": "The date billing starts, when it is not the contract start. A rate in force then counts its yearly uplift from the contract year of this date, because a price imported mid-term already carries the earlier uplifts."
           },
           "upliftPercent": {
             "type": [
@@ -22858,6 +22949,10 @@
               "null"
             ],
             "description": "The yearly price uplift, in percent, from 0 to 10000. A contract with a higher uplift is kept as a draft with a `CONTRACT_UPLIFT_OUT_OF_RANGE` validation error and cannot be approved."
+          },
+          "autoRenewal": {
+            "type": "string",
+            "description": "The term of each renewal: `off`, or an ISO 8601 duration such as `P1Y`."
           },
           "note": {
             "type": [
@@ -22955,6 +23050,13 @@
               "$ref": "#/components/schemas/ContractConflictWarning"
             },
             "description": "Where the draft or pending change shares an item or a billable metric with another live contract of the customer. Present on the answer to one contract, not on a list."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContractWarning"
+            },
+            "description": "Notes on the pending change that never stop its approval, such as `CONTRACT_HAS_RENEWAL`. Present on the answer to one contract, not on a list."
           }
         }
       },
@@ -23043,7 +23145,7 @@
               "string",
               "null"
             ],
-            "description": "The feature the line grants, when it grants one."
+            "description": "The feature the line grants, when it grants one. Only a line with a billable metric takes one: else `validation` reports LINE_ENTITLEMENT_WITHOUT_METRIC and approval is refused."
           },
           "entitlementTemplate": {
             "type": [
@@ -23051,7 +23153,7 @@
               "null"
             ],
             "additionalProperties": true,
-            "description": "The entitlement the line grants, as a plan price states it."
+            "description": "The entitlement the line grants, as a plan price states it. Only a line with a billable metric takes one: else `validation` reports LINE_ENTITLEMENT_WITHOUT_METRIC and approval is refused."
           },
           "invoiceDisplayName": {
             "type": "string",
@@ -23083,6 +23185,10 @@
               "null"
             ],
             "description": "The label of an outside-scope supply on the invoice."
+          },
+          "renewal": {
+            "$ref": "#/components/schemas/ContractLineRenewal",
+            "description": "Whether the line renews with the contract. Left out on a new line, it takes the item's `renewal`, else a one-off line is `exclude` and any other `include`. Left out on an existing line, it keeps its value."
           }
         }
       },
@@ -23123,6 +23229,10 @@
             "pattern": "^[A-Z]{3}$",
             "description": "The contract's currency, as an ISO 4217 code. It cannot change after create."
           },
+          "renewalOf": {
+            "$ref": "#/components/schemas/ContractId",
+            "description": "The contract this one renews: an approved contract of the same customer and currency with no renewal yet. Fixed after create."
+          },
           "name": {
             "type": "string",
             "minLength": 1
@@ -23149,7 +23259,7 @@
               "null"
             ],
             "format": "date-time",
-            "description": "The date billing starts. Null: the contract start."
+            "description": "The date billing starts. Null: the contract start. A rate in force then counts its yearly uplift from the contract year of this date, because a price imported mid-term already carries the earlier uplifts."
           },
           "upliftPercent": {
             "type": [
@@ -23158,6 +23268,10 @@
             ],
             "pattern": "^\\d+(\\.\\d+)?$",
             "description": "The yearly price uplift, in percent, from 0 to 10000. A contract with a higher uplift is kept as a draft with a `CONTRACT_UPLIFT_OUT_OF_RANGE` validation error and cannot be approved."
+          },
+          "autoRenewal": {
+            "type": "string",
+            "description": "The term of each renewal: `off`, or an ISO 8601 duration of one day or more, such as `P1Y`. The renewal job creates the next contract this long, starting at `contractEnd`, the merchant's `contractRenewalLeadTime` before it. Left out on create, the contract takes the merchant's `contractAutoRenewalDefault`."
           },
           "note": {
             "type": [
@@ -23275,7 +23389,7 @@
               "string",
               "null"
             ],
-            "description": "The feature the line grants, when it grants one."
+            "description": "The feature the line grants, when it grants one. Only a line with a billable metric takes one: else `validation` reports LINE_ENTITLEMENT_WITHOUT_METRIC and approval is refused."
           },
           "entitlementTemplate": {
             "type": [
@@ -23283,7 +23397,7 @@
               "null"
             ],
             "additionalProperties": true,
-            "description": "The entitlement the line grants, as a plan price states it."
+            "description": "The entitlement the line grants, as a plan price states it. Only a line with a billable metric takes one: else `validation` reports LINE_ENTITLEMENT_WITHOUT_METRIC and approval is refused."
           },
           "invoiceDisplayName": {
             "type": "string",
@@ -23316,6 +23430,10 @@
             ],
             "description": "The label of an outside-scope supply on the invoice."
           },
+          "renewal": {
+            "$ref": "#/components/schemas/ContractLineRenewal",
+            "description": "Whether the line renews with the contract. Left out on a new line, it takes the item's `renewal`, else a one-off line is `exclude` and any other `include`. Left out on an existing line, it keeps its value."
+          },
           "itemId": {
             "type": "string",
             "pattern": "^itm_[a-zA-Z0-9]+$",
@@ -23333,6 +23451,17 @@
           "currency": {
             "type": "string",
             "pattern": "^[A-Z]{3}$"
+          },
+          "renewalOf": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContractId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fixed at create: a value other than the contract's own is refused."
           },
           "name": {
             "type": "string",
@@ -23360,7 +23489,7 @@
               "null"
             ],
             "format": "date-time",
-            "description": "The date billing starts. Null: the contract start."
+            "description": "The date billing starts. Null: the contract start. A rate in force then counts its yearly uplift from the contract year of this date, because a price imported mid-term already carries the earlier uplifts."
           },
           "upliftPercent": {
             "type": [
@@ -23369,6 +23498,10 @@
             ],
             "pattern": "^\\d+(\\.\\d+)?$",
             "description": "The yearly price uplift, in percent, from 0 to 10000. A contract with a higher uplift is kept as a draft with a `CONTRACT_UPLIFT_OUT_OF_RANGE` validation error and cannot be approved."
+          },
+          "autoRenewal": {
+            "type": "string",
+            "description": "The term of each renewal: `off`, or an ISO 8601 duration of one day or more, such as `P1Y`. Changed like any other field, through the pending change."
           },
           "note": {
             "type": [
@@ -25029,7 +25162,7 @@
           "invoiceId": {
             "type": "string",
             "pattern": "^inv_[a-zA-Z0-9]+$",
-            "description": "The invoice ID to attach this item directly to. Exactly one of subscriptionId, contractLineId, customerId or invoiceId must be provided. The invoice must be ACTIVE or CLOSING; any other status is refused with 409."
+            "description": "The invoice ID to attach this item directly to. Exactly one of subscriptionId, contractLineId, customerId or invoiceId must be provided. The invoice must be ACTIVE, CLOSING or DRAFT; any other status is refused with 409. A DRAFT goes back to CLOSED and is calculated again with the line, so its totals and estimated tax include the line before it can be approved. Without periodStart and periodEnd, the line is dated now, kept inside the invoice's period."
           },
           "displayName": {
             "type": "string",
@@ -25068,13 +25201,13 @@
             "type": "string",
             "format": "date-time",
             "nullable": true,
-            "description": "Start of the billing period for display purposes. Defaults to now."
+            "description": "Start of the billing period for display purposes. Defaults to now; with invoiceId, to now kept inside the invoice's period. If that default is after the periodEnd you send, it is periodEnd."
           },
           "periodEnd": {
             "type": "string",
             "format": "date-time",
             "nullable": true,
-            "description": "End of the billing period for display purposes. Defaults to now."
+            "description": "End of the billing period for display purposes. Defaults to now; with invoiceId, to now kept inside the invoice's period. If that default is before the periodStart you send, it is periodStart."
           },
           "idempotencyKey": {
             "type": "string",
@@ -26678,6 +26811,19 @@
             "pattern": "^prod_[a-zA-Z0-9]+$",
             "description": "The product this item belongs to.",
             "nullable": true
+          },
+          "renewal": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "include",
+              "exclude",
+              null
+            ],
+            "title": "ItemRenewal",
+            "description": "Whether a contract line for this item renews with its contract when the line does not say. include renews it, exclude ends it with the contract. When null, a one-off line is excluded and any other line is included."
           },
           "archivedAt": {
             "type": "string",

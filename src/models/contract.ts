@@ -31,6 +31,10 @@ import {
   ContractValidationError,
   ContractValidationError$inboundSchema,
 } from "./contractvalidationerror.js";
+import {
+  ContractWarning,
+  ContractWarning$inboundSchema,
+} from "./contractwarning.js";
 import { SDKValidationError } from "./errors/sdkvalidationerror.js";
 
 export const ContractObject = {
@@ -57,6 +61,14 @@ export type Contract = {
   customerId: string;
   currency: string;
   /**
+   * The contract this one renews, or null.
+   */
+  renewalOf?: string | null | undefined;
+  /**
+   * The renewal of this contract that was not rejected, or null.
+   */
+  renewedBy?: string | null | undefined;
+  /**
    * `draft` and `rejected` hold while the contract was never approved. After approval the status follows the dates, on the customer's clock: `scheduled` before `contractStart`, `active` from it, and `ended` once `contractEnd` or `terminatedAt` has passed.
    */
   status: ContractStatus;
@@ -73,13 +85,17 @@ export type Contract = {
    */
   billingAnchor: Date | null;
   /**
-   * The date billing starts, when it is not the contract start.
+   * The date billing starts, when it is not the contract start. A rate in force then counts its yearly uplift from the contract year of this date, because a price imported mid-term already carries the earlier uplifts.
    */
   billingStartsAt: Date | null;
   /**
    * The yearly price uplift, in percent, from 0 to 10000. A contract with a higher uplift is kept as a draft with a `CONTRACT_UPLIFT_OUT_OF_RANGE` validation error and cannot be approved.
    */
   upliftPercent: string | null;
+  /**
+   * The term of each renewal: `off`, or an ISO 8601 duration such as `P1Y`.
+   */
+  autoRenewal?: string | undefined;
   note: string | null;
   autoCharge: boolean;
   bankTransferOnly: boolean;
@@ -117,6 +133,10 @@ export type Contract = {
    * Where the draft or pending change shares an item or a billable metric with another live contract of the customer. Present on the answer to one contract, not on a list.
    */
   conflicts?: Array<ContractConflictWarning> | undefined;
+  /**
+   * Notes on the pending change that never stop its approval, such as `CONTRACT_HAS_RENEWAL`. Present on the answer to one contract, not on a list.
+   */
+  warnings?: Array<ContractWarning> | undefined;
 };
 
 /** @internal */
@@ -135,6 +155,8 @@ export const Contract$inboundSchema: z.ZodType<
   merchantId: z.string(),
   customerId: z.string(),
   currency: z.string(),
+  renewalOf: z.nullable(z.string()).optional(),
+  renewedBy: z.nullable(z.string()).optional(),
   status: ContractStatus$inboundSchema,
   createdAt: z.string().datetime({ offset: true }).transform(v => new Date(v)),
   externalReference: z.nullable(ContractExternalReference$inboundSchema),
@@ -152,6 +174,7 @@ export const Contract$inboundSchema: z.ZodType<
     z.string().datetime({ offset: true }).transform(v => new Date(v)),
   ),
   upliftPercent: z.nullable(z.string()),
+  autoRenewal: z.string().optional(),
   note: z.nullable(z.string()),
   autoCharge: z.boolean(),
   bankTransferOnly: z.boolean(),
@@ -172,6 +195,7 @@ export const Contract$inboundSchema: z.ZodType<
   rejectText: z.nullable(z.string()),
   validation: z.array(ContractValidationError$inboundSchema).optional(),
   conflicts: z.array(ContractConflictWarning$inboundSchema).optional(),
+  warnings: z.array(ContractWarning$inboundSchema).optional(),
 });
 
 export function contractFromJSON(

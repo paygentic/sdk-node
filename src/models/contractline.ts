@@ -10,6 +10,10 @@ import {
   ContractLinePrice$inboundSchema,
 } from "./contractlineprice.js";
 import {
+  ContractLineRenewal,
+  ContractLineRenewal$inboundSchema,
+} from "./contractlinerenewal.js";
+import {
   ContractPaymentTerm,
   ContractPaymentTerm$inboundSchema,
 } from "./contractpaymentterm.js";
@@ -84,6 +88,10 @@ export type ContractLine = {
    */
   supplyScope: ContractSupplyScope;
   outsideScopeLabel: string | null;
+  /**
+   * Whether the line is copied into the contract's renewal: `include` copies it, `exclude` ends it with the contract.
+   */
+  renewal?: ContractLineRenewal | undefined;
 };
 
 /** @internal */
@@ -121,6 +129,7 @@ export const ContractLine$inboundSchema: z.ZodType<
   rateType: ContractRateType$inboundSchema,
   supplyScope: ContractSupplyScope$inboundSchema,
   outsideScopeLabel: z.nullable(z.string()),
+  renewal: ContractLineRenewal$inboundSchema.optional(),
 });
 
 export function contractLineFromJSON(

@@ -17,6 +17,18 @@ export const ItemObject = {
 } as const;
 export type ItemObject = ClosedEnum<typeof ItemObject>;
 
+/**
+ * Whether a contract line for this item renews with its contract when the line does not say. include renews it, exclude ends it with the contract. When null, a one-off line is excluded and any other line is included.
+ */
+export const ItemRenewal = {
+  Include: "include",
+  Exclude: "exclude",
+} as const;
+/**
+ * Whether a contract line for this item renews with its contract when the line does not say. include renews it, exclude ends it with the contract. When null, a one-off line is excluded and any other line is included.
+ */
+export type ItemRenewal = ClosedEnum<typeof ItemRenewal>;
+
 export type Item = {
   /**
    * Unique identifier for an item
@@ -35,6 +47,10 @@ export type Item = {
    */
   catalogId: string | null;
   /**
+   * Whether a contract line for this item renews with its contract when the line does not say. include renews it, exclude ends it with the contract. When null, a one-off line is excluded and any other line is included.
+   */
+  renewal?: ItemRenewal | null | undefined;
+  /**
    * When this item was retired from the catalog. Null while active.
    */
   archivedAt: Date | null;
@@ -47,6 +63,10 @@ export const ItemObject$inboundSchema: z.ZodNativeEnum<typeof ItemObject> = z
   .nativeEnum(ItemObject);
 
 /** @internal */
+export const ItemRenewal$inboundSchema: z.ZodNativeEnum<typeof ItemRenewal> = z
+  .nativeEnum(ItemRenewal);
+
+/** @internal */
 export const Item$inboundSchema: z.ZodType<Item, z.ZodTypeDef, unknown> = z
   .object({
     id: z.string(),
@@ -56,6 +76,7 @@ export const Item$inboundSchema: z.ZodType<Item, z.ZodTypeDef, unknown> = z
     metadata: z.record(z.any()),
     externalReferences: z.array(ExternalReference$inboundSchema),
     catalogId: z.nullable(z.string()),
+    renewal: z.nullable(ItemRenewal$inboundSchema).optional(),
     archivedAt: z.nullable(
       z.string().datetime({ offset: true }).transform(v => new Date(v)),
     ),
