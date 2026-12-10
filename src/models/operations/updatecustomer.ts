@@ -39,6 +39,10 @@ export type UpdateCustomerRequestBody = {
    */
   paymentTermDays?: number | null | undefined;
   /**
+   * How this customer pays a bank-transfer-only invoice, or any invoice while the merchant has payments disabled (no active Stripe or Airwallex account). Free text; line breaks are kept. Replaces the merchant's payment details on this customer's invoices. Set to null or an empty string to fall back to the merchant's: where the merchant has none, clearing it answers 400 `PAYMENT_DETAILS_IN_USE_BY_BANK_TRANSFER` while this customer has a bank-transfer-only subscription that is active or awaiting payment, or a bank-transfer-only contract that is a draft, scheduled or active. An invoice already issued keeps the text it was issued with. Setting or clearing it needs the `merchants:write` permission, as the merchant's own payment details do.
+   */
+  invoicePaymentDetails?: string | null | undefined;
+  /**
    * A test clock of the same merchant, not deleted, that drives this customer's contract billing. Applies to contracts only: a subscription keeps its own test clock. Refused with 400 in production. Set to null to detach the clock.
    */
   testClockId?: string | null | undefined;
@@ -102,6 +106,7 @@ export type UpdateCustomerRequestBody$Outbound = {
   taxId?: string | null | undefined;
   externalId?: string | null | undefined;
   paymentTermDays?: number | null | undefined;
+  invoicePaymentDetails?: string | null | undefined;
   testClockId?: string | null | undefined;
   taxRates?: number | { [k: string]: number } | undefined;
   notificationSettings?: NotificationSettings$Outbound | undefined;
@@ -116,6 +121,7 @@ export const UpdateCustomerRequestBody$outboundSchema: z.ZodType<
   taxId: z.nullable(z.string()).optional(),
   externalId: z.nullable(z.string()).optional(),
   paymentTermDays: z.nullable(z.number().int()).optional(),
+  invoicePaymentDetails: z.nullable(z.string()).optional(),
   testClockId: z.nullable(z.string()).optional(),
   taxRates: z.union([z.number(), z.record(z.number())]).optional(),
   notificationSettings: z.lazy(() => NotificationSettings$outboundSchema)

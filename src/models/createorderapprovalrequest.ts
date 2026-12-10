@@ -6,7 +6,7 @@ import * as z from "zod/v3";
 
 export type CreateOrderApprovalRequest = {
   /**
-   * Optional. The maker submitting the order. Derived from the authenticated principal; only a platform key may set it explicitly.
+   * Deprecated and ignored. The maker is always the authenticated caller; a supplied value never names another user.
    */
   requester?: string | undefined;
   note?: string | null | undefined;

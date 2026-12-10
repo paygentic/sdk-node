@@ -1,19 +1,19 @@
 lockVersion: 2.0.0
 id: 0940f8d1-1ce8-40cd-8c42-adf2a1711590
 management:
-  docChecksum: 098d558dd5b133b3233b54c1721b1ee4
+  docChecksum: 0dea880cc330003909136382059cd8df
   docVersion: 0.1.0
   speakeasyVersion: 1.761.4
   generationVersion: 2.879.13
-  releaseVersion: 0.10.19
-  configChecksum: fd5d1dfd705b35a12335d478ddd47b88
+  releaseVersion: 0.10.20
+  configChecksum: 012e31d37486ac9289ce22fe602cf9aa
   repoURL: https://github.com/paygentic/sdk-node.git
   installationURL: https://github.com/paygentic/sdk-node
   published: true
 persistentEdits:
-  generation_id: 34b259b4-932e-41b8-98e6-9386a5c9f0fc
-  pristine_commit_hash: 8f4f768b1ef756c1138f1b7a8a5c7a8e377279fb
-  pristine_tree_hash: d4560b83bbc8379bfc1f83fb37d25b1f9ebec4b4
+  generation_id: b9cf1c39-d703-465c-b9ef-1bea58f7f1ab
+  pristine_commit_hash: b2e4a7ca5a341208696a9fb136ead1559a65fc62
+  pristine_tree_hash: c36b1fa2c0a8d49a4521d59970bf86eadbf6fd71
 features:
   typescript:
     additionalDependencies: 0.1.0
@@ -208,8 +208,8 @@ trackedFiles:
     pristine_git_object: c1d6ab16844a21cbef3e9e9e596be7ea3ecdefae
   docs/models/contractcreate.md:
     id: bf02fad81e48
-    last_write_checksum: sha1:ec143be13af8ab5a7974bd4987fec5b3b2375893
-    pristine_git_object: 53e7c71ec77c8ad05b3407566ec1d8c437fead3b
+    last_write_checksum: sha1:7b413c49c63f946ce77bad8b10c3ef224803e5e3
+    pristine_git_object: 2fecc9ad54ea952974bcf3beaec92ce0f0f9862d
   docs/models/contractcreateline.md:
     id: 53371bf582ea
     last_write_checksum: sha1:7e44ffb8f88aef0b38d73ea8e288a30ffff56a09
@@ -304,8 +304,8 @@ trackedFiles:
     pristine_git_object: d000f4a22ecdf8cc8fe4a2c045daa02196a5e3f7
   docs/models/contractupdate.md:
     id: afe163d61d9b
-    last_write_checksum: sha1:837abe4eb345be5371b631c43e6d134884954c9e
-    pristine_git_object: 6b6c32929cab1597eaa02c2b72a339fdf89fdb86
+    last_write_checksum: sha1:4dbb2047b3636d2bd3ccb96da2a2fb3a2d92c9fd
+    pristine_git_object: 597b4b156b337dccab5febc0cbc0dceec4c24424
   docs/models/contractupdateline.md:
     id: 0ec72dfa8882
     last_write_checksum: sha1:4c632e652502673d12f1ff750bee7896948b8556
@@ -380,8 +380,8 @@ trackedFiles:
     pristine_git_object: 703f18a3f6f8d0855f389172bbc071607c463ff4
   docs/models/createapprovalrequest.md:
     id: 3c48dc98d1e6
-    last_write_checksum: sha1:1f9de137fafc61706717f6ab7516c6806f13ab43
-    pristine_git_object: 6ebd1ff96d6000ca371cbe6f0992fe65ef9c8cbf
+    last_write_checksum: sha1:58d00aaea7cd14878da41bff8c7778ce2d4551a2
+    pristine_git_object: debcd9dcc0cc7837ada6f1ea58efdad0f6b64e72
   docs/models/createapprovalrequestkind.md:
     id: 5a174367839d
     last_write_checksum: sha1:d231c979b8307ab79b81a0a8c2c83c1c089f6c36
@@ -424,8 +424,8 @@ trackedFiles:
     pristine_git_object: 8d1d9feb1b766251e9d9a23a85886ab431f78f17
   docs/models/createorderapprovalrequest.md:
     id: 7a3d3520424a
-    last_write_checksum: sha1:0ca484f169f300a018ad1d2b6a8eae2f0adab770
-    pristine_git_object: e407bf8f8abfedfb2a8299b97e39fda949f67f4f
+    last_write_checksum: sha1:3ed707ee3ee01a50278bc05938ad202fdeb985b6
+    pristine_git_object: adc35cab77c79f49c31fdae354982ad6ad9cd139
   docs/models/createorderlineitemrequest.md:
     id: 80682d7d3a01
     last_write_checksum: sha1:87b69fe8c28fed61c9518d57ad3f428f662886ad
@@ -564,8 +564,8 @@ trackedFiles:
     pristine_git_object: 76ac038eb44ecdef955e00efed5096d5733632c0
   docs/models/customer.md:
     id: 42ac97d31359
-    last_write_checksum: sha1:0322620808167b7f435d94ca03b303f3b168e6e3
-    pristine_git_object: a78d518ffea7e1af740885bf02d023972fc0554c
+    last_write_checksum: sha1:e575c232c5cdd5fb0d7171033f9c9e143263d861
+    pristine_git_object: 6c2aa021dd5e7fee7b19591930ed489fac501be4
   docs/models/customerobject.md:
     id: 766a15b3cb8f
     last_write_checksum: sha1:05e352dcf708462048708f736e326e3b94d2af19
@@ -804,8 +804,8 @@ trackedFiles:
     pristine_git_object: fe82ca1628136fb04d506cfbe07ededa4bbd9720
   docs/models/invoice.md:
     id: 18e2034f11ad
-    last_write_checksum: sha1:611097b48ad9e2bb3e1d71c485687d9843c29045
-    pristine_git_object: f3becd949f4af5041ee2a99b73c353f87180f80b
+    last_write_checksum: sha1:2b6eaaedbe1172edc1ce05dc107f4a2d2ffebaf3
+    pristine_git_object: 97bbb43dcf4c4048848cd73fc4026e59bf6dc702
   docs/models/invoicecategorysummary.md:
     id: 028b6380d691
     last_write_checksum: sha1:381f7c71c02115a359200d165176f79bb911a989
@@ -1216,8 +1216,8 @@ trackedFiles:
     pristine_git_object: fde4747259bef7ae18fd42cb549c6ec01023720f
   docs/models/operations/createcustomerrequest.md:
     id: c3734eb8b76d
-    last_write_checksum: sha1:f5ce6eec6840b798bff8bf16cd709f3c439e5f25
-    pristine_git_object: 732c57f933acfa5ba3a9a89cb4b44291a42aa82f
+    last_write_checksum: sha1:88392512617c6ace5ce1995cf6051aeb69837db7
+    pristine_git_object: c3b43f0ce616d992bb8dc9c77a9523a8452eeb1a
   docs/models/operations/createcustomerresponse.md:
     id: 079a424448a8
     last_write_checksum: sha1:08fe543b462f0ba31dc778e6c8c21920b22cd039
@@ -1332,8 +1332,8 @@ trackedFiles:
     pristine_git_object: 440eabf423ee1e77d0ce919c56999e4599020ba0
   docs/models/operations/createsubscriptionrequest.md:
     id: e71be0fed944
-    last_write_checksum: sha1:416d946939d5d06fb0112a94127f11a1a330041b
-    pristine_git_object: 6640b994af3562b72fa13f22a6c9a0c12c0b1011
+    last_write_checksum: sha1:80b16d0e13ef0a5683b4c306a43ee91e701c3870
+    pristine_git_object: ab3c3d3379d74534ec0f7d5c922c08d04e1a8144
   docs/models/operations/createtestclockrequest.md:
     id: 024f0a664cfd
     last_write_checksum: sha1:3978bd5ebde2a1385b2cb62ba7bb88290b0dbdc2
@@ -2276,8 +2276,8 @@ trackedFiles:
     pristine_git_object: 7ed833a7e9a00a2a4d261660344330c866e73d04
   docs/models/operations/updatecustomerrequestbody.md:
     id: 1429cc32f823
-    last_write_checksum: sha1:b77b298ea80bef0696f15c49ad497945207c0010
-    pristine_git_object: e726854135be7b0ee21f5d1bd1a217b84ef66d17
+    last_write_checksum: sha1:c1397d44081de062e572d820333458cf084febc9
+    pristine_git_object: 639b73bef575e43b9d6c15c2f1a5bdee3a90c4af
   docs/models/operations/updateexternalreferencerequest.md:
     id: 4f26bca5a20a
     last_write_checksum: sha1:5a78656bc612a90a4e73a815c92e82d96eaeaac8
@@ -3004,8 +3004,8 @@ trackedFiles:
     pristine_git_object: 5fce7abd5e9921c4eeb91b8fd547c396103a20aa
   docs/models/subscription.md:
     id: 4a200793e0f4
-    last_write_checksum: sha1:d1aae17442f6f6cb325c17c40ed7d9f6305782b0
-    pristine_git_object: f144ac99c77df219a368fb28cdcaa1be28967ba5
+    last_write_checksum: sha1:6389224cf020cb695d651cfe58d412979d1e38d1
+    pristine_git_object: 2c7b4345e0124023cc31ca1bacd6434f6143bb89
   docs/models/subscriptionadjustment.md:
     id: fd9fac3b66f6
     last_write_checksum: sha1:fa6215c14c036af58389e62146147dc0a500d321
@@ -3188,8 +3188,8 @@ trackedFiles:
     pristine_git_object: 57b38fa40425cab1609b8f23b8da5cbb11684a06
   docs/models/updateapprovalrequest.md:
     id: caa6afad9bd1
-    last_write_checksum: sha1:345f929c480e6da5b321a04d6257865d963d6e88
-    pristine_git_object: 75468360deb8d7efc2179310d77d10f1dafdffee
+    last_write_checksum: sha1:54ef8d0295d16a41cd61b5acb3e7a4a51c660bf9
+    pristine_git_object: f28038089523c759da5a35b27522a1382c4a2479
   docs/models/updateapprovalrequestdecision.md:
     id: 0d2845114887
     last_write_checksum: sha1:2bdbcf78ea0c5d367bec7934f96a7324acf79312
@@ -3472,12 +3472,12 @@ trackedFiles:
     pristine_git_object: b00377b0306810ab76f6df1095454e04b19bcfad
   jsr.json:
     id: 7f6ab7767282
-    last_write_checksum: sha1:f5553dbabfff433d705430b04c8340cd2eca1ce7
-    pristine_git_object: a7443b27b368299ec7c3ddc65360f2f5d659dc70
+    last_write_checksum: sha1:2f56b4e7dff5c732b40c4dd86cbcadc832412ab4
+    pristine_git_object: 8912ba8e9e09908132412b2494160def2a4fe367
   package.json:
     id: 7030d0b2f71b
-    last_write_checksum: sha1:fa3c20922ab582d756bfee7da50402e76897fa24
-    pristine_git_object: 479d66fc0ed476caa525c39308f2d1b277bb609a
+    last_write_checksum: sha1:c8abd0e20fdae8d2239be880d89a91aaaada5ef7
+    pristine_git_object: d597c6da73f009f39f4a00dda5269d4cc49b8e19
   src/core.ts:
     id: f431fdbcd144
     last_write_checksum: sha1:872f404dd2d8fa58d67da06ed263dfdbe2dd23b8
@@ -4188,8 +4188,8 @@ trackedFiles:
     pristine_git_object: 0aebd8b0a4867e35cb3348fc52921c3c0b4725b7
   src/lib/config.ts:
     id: 320761608fb3
-    last_write_checksum: sha1:26639043e49c7a385c6eba9404142ce6b54791ed
-    pristine_git_object: 4eab4788b0d3d12fb3e9295c5726fce2b53edd3d
+    last_write_checksum: sha1:095def22ddf0b30ffa8f3f8a82369d4337d14e02
+    pristine_git_object: 93454eccf5aedfaebc93472bb64a3f8184dd2b86
   src/lib/dlv.ts:
     id: b1988214835a
     last_write_checksum: sha1:1dd3e3fbb4550c4bf31f5ef997faff355d6f3250
@@ -4300,8 +4300,8 @@ trackedFiles:
     pristine_git_object: bf49e59b6e877a6cd483ff6ee508e6d9500a8657
   src/models/contractcreate.ts:
     id: aaba015f2af3
-    last_write_checksum: sha1:fa1e6b5cf3bf9d24802de23ce8b9bde803a2e3fc
-    pristine_git_object: 2c724165309056d5efd8e2f0f24a4d4a06d11f36
+    last_write_checksum: sha1:9c4e1ed2ffe521080e32046fe0ef064edc0f76df
+    pristine_git_object: 6720e0a611b04d5ac64645bbb7a3cb8ebe28ce7a
   src/models/contractdecision.ts:
     id: fdc326a7c12f
     last_write_checksum: sha1:676a84ba1c67998ca172b1321690bffced484432
@@ -4376,8 +4376,8 @@ trackedFiles:
     pristine_git_object: 667bb2339b4e54c6ed02be13c85ce1ee52da2219
   src/models/contractupdate.ts:
     id: c97702083d80
-    last_write_checksum: sha1:7415321627da96f573fa6262c54be3fb456d4521
-    pristine_git_object: f8b4a79fffb01846c961199e74ba5719390748ec
+    last_write_checksum: sha1:936eaf42de5667fc96101e4d20e03b27433f90aa
+    pristine_git_object: 7672b6a95ff5170357dcf0c4e0ffa05e576892e5
   src/models/contractvalidationerror.ts:
     id: 75dee74058ad
     last_write_checksum: sha1:a293970b738cc0b61e3befc74b6e90fbddf1917b
@@ -4408,8 +4408,8 @@ trackedFiles:
     pristine_git_object: 68fc46d147ce319fc211e0335389d7628aaa1bdb
   src/models/createapprovalrequest.ts:
     id: c169c7d7e59d
-    last_write_checksum: sha1:c3344e3087bd6b0c8b2d3d6b4cb5263fab359d22
-    pristine_git_object: 7e63c765171f5b0bd49e0c193d5a8d0161c544ce
+    last_write_checksum: sha1:f6c958213a9f6e3e357793891c0d1357dd839d88
+    pristine_git_object: aaf213634f178b9a2c832c4e35d27c7ca00b80ff
   src/models/createbillingschedulerequest.ts:
     id: eac0ee9a1c47
     last_write_checksum: sha1:0dd6b87607d97c5e66c3e9a36014bda0101b6b4b
@@ -4432,8 +4432,8 @@ trackedFiles:
     pristine_git_object: 61beeeda1b62cd303bcf613a753bcfced7cb0377
   src/models/createorderapprovalrequest.ts:
     id: 2ebeb44e9f66
-    last_write_checksum: sha1:35350c2808ff333306a39ce7d9dde83220d8a73f
-    pristine_git_object: b02382157d404b100a1e61af308b54f53c9f71c5
+    last_write_checksum: sha1:ccf51f29e884db17d17254c7b7ffde98af668bfc
+    pristine_git_object: b433557adbf884b687f080b1cce4fa0b56f4f138
   src/models/createorderlineitemrequest.ts:
     id: b636ae7926ae
     last_write_checksum: sha1:0999cfef6847d69ab5c0cb2e50f30ca4d395fb30
@@ -4532,8 +4532,8 @@ trackedFiles:
     pristine_git_object: 43595c8673807426b48d4330f646fea104f26943
   src/models/customer.ts:
     id: 20be78c552a4
-    last_write_checksum: sha1:c521488fcde09c22dea8bb869b2e30996a8be0b3
-    pristine_git_object: 9047ab651ef618135f645898707a01a4d46f99ba
+    last_write_checksum: sha1:276de51fa7a97268ae03b25956278b7765b165ab
+    pristine_git_object: b918697c117e3289e8ad764f881cc3572239d25a
   src/models/customerpaymentsession.ts:
     id: 33aac9e37241
     last_write_checksum: sha1:832e7a7848b3a1800732f93f173c3a2175621adc
@@ -4680,8 +4680,8 @@ trackedFiles:
     pristine_git_object: 1a87a8741f5781734d6f7dcff0ce5eab445ec20b
   src/models/invoice.ts:
     id: 1c5037fcdce9
-    last_write_checksum: sha1:4253646a9d873274202b14db25ea5ba0e0085245
-    pristine_git_object: 38cd9e6f84738dc3cdbe8cc187f11afc55069252
+    last_write_checksum: sha1:7108765ebfc377cfb076f73f41f5c5300d904bc4
+    pristine_git_object: 8a3d1df0b28077213f7ba5020eda2a0fa77c11b2
   src/models/invoicecategorysummary.ts:
     id: 7c518b7788be
     last_write_checksum: sha1:4a4cb8b0f76e9aaca11f5b8fd9735edd90287bae
@@ -4900,8 +4900,8 @@ trackedFiles:
     pristine_git_object: a28959cdcd8c32170cf291d58beeb53129dc299c
   src/models/operations/createcustomer.ts:
     id: 614cfb2079e0
-    last_write_checksum: sha1:2edbf5b252235d5c321b517f6d3ac39bcd382649
-    pristine_git_object: 1d29055c8daa873bdbe9fafbcab915e4970d6ba3
+    last_write_checksum: sha1:104160f6de6c8ca84dcf9d13b82aac0acfb7dcff
+    pristine_git_object: a19bc834bf1d81d3200ff1c2c6bc4bf6e7ea46ca
   src/models/operations/createcustomerpaymentmethod.ts:
     id: 3be69f9d7dc9
     last_write_checksum: sha1:302d712abc76a7914914e594d119f5c7c7c091c2
@@ -4968,8 +4968,8 @@ trackedFiles:
     pristine_git_object: 1fc2b9ab1e1b060e7e4df07e1d5dc4733dec8b62
   src/models/operations/createsubscription.ts:
     id: b22b5adbd83d
-    last_write_checksum: sha1:b778bf310af729dae18b5ad55eaa7151de4d47b5
-    pristine_git_object: 450fc4a5630265d27aa611ccb923d918533511c1
+    last_write_checksum: sha1:59956f886ee513c74775089e64c7fe3713c96e18
+    pristine_git_object: ae79e2ee60d42e0dd289439bd2c48ddec7787eb3
   src/models/operations/createsubscriptionadjustment.ts:
     id: 4f77d3e62a35
     last_write_checksum: sha1:172d9f065fa3c6cc1c2d14040c34f13352310200
@@ -5452,8 +5452,8 @@ trackedFiles:
     pristine_git_object: 0f1b6626e26e19556300e549fbe199c3a6844d44
   src/models/operations/updatecustomer.ts:
     id: cabf2b7428c9
-    last_write_checksum: sha1:46108b0467ad657ca29b7698fdf2d8b8454eaab1
-    pristine_git_object: 8c734ea3944b1b3980387658b43ff7787e1f581d
+    last_write_checksum: sha1:d45808376da7816fea44b78f53927c670ed113c0
+    pristine_git_object: 34dc3fdcc692a0879ad1007f0809a6c434d8bc7e
   src/models/operations/updateexternalreference.ts:
     id: 3ef60c94717a
     last_write_checksum: sha1:85e4db2080dd02f816991f0bd0e57e4565132cef
@@ -5776,8 +5776,8 @@ trackedFiles:
     pristine_git_object: 291934aabeb3c75b05cfd9d05e10087e489622f3
   src/models/subscription.ts:
     id: 3936c55e9647
-    last_write_checksum: sha1:4cb98658f1e9bc08b5df1930ea05482a6266d743
-    pristine_git_object: 3ba1792ba962d8fa63b49d1140fa303f7ae12f7c
+    last_write_checksum: sha1:fb501ad7315d7b6e9a7099853485ff1815f47ebd
+    pristine_git_object: 915ed4fe02e500b840033b9ed55602256ef732fc
   src/models/subscriptionadjustment.ts:
     id: 6cb4667a991d
     last_write_checksum: sha1:251f1939bbddc603eab68da514c62957e178c3d3
@@ -5860,8 +5860,8 @@ trackedFiles:
     pristine_git_object: 1d6f6d8aabb6915ea9b096410fdec818b57fc2fe
   src/models/updateapprovalrequest.ts:
     id: f765e19a06d5
-    last_write_checksum: sha1:7886adfc4a4fd79077b32db3f143190b87f38a94
-    pristine_git_object: cd77bead0e167710ee8c3420c256de3ce691ed2d
+    last_write_checksum: sha1:14d8b202c289b4cc928b6b8b947575a05341f55b
+    pristine_git_object: 5e01e0c816d957897f342187d3b1500fabd305eb
   src/models/updatebillingschedulerequest.ts:
     id: c5426a8360cb
     last_write_checksum: sha1:2de8ccd18a3496fc3f82c7782ddac08922fb4ad9
@@ -9220,4 +9220,4 @@ generatedTests:
   updateContract: "2026-12-01T13:24:12Z"
   decideContract: "2026-12-01T13:24:12Z"
   getContractProjected: "2026-12-01T13:24:12Z"
-releaseNotes: "## Typescript SDK Changes:\n* `paygentic.contracts.createContract()`: \n  *  `request` **Changed**\n  *  `response` **Changed**\n* `paygentic.contracts.listContracts()`:  `response.data[]` **Changed**\n* `paygentic.contracts.getContract()`:  `response` **Changed**\n* `paygentic.contracts.updateContract()`: \n  *  `request.contractUpdate` **Changed**\n  *  `response` **Changed**\n* `paygentic.contracts.decideContract()`:  `response` **Changed**\n* `paygentic.items.createItem()`: \n  *  `request.renewal` **Added**\n  *  `response.renewal` **Added**\n* `paygentic.items.listItems()`:  `response.data[].renewal` **Added**\n* `paygentic.items.getItem()`:  `response.renewal` **Added**\n* `paygentic.items.updateItem()`: \n  *  `request.requestBody.renewal` **Added**\n  *  `response.renewal` **Added**\n"
+releaseNotes: "## Typescript SDK Changes:\n* `paygentic.customers.list()`:  `response.data[].invoicePaymentDetails` **Added**\n* `paygentic.customers.create()`: \n  *  `request.invoicePaymentDetails` **Added**\n* `paygentic.customers.get()`:  `response.invoicePaymentDetails` **Added**\n* `paygentic.customers.update()`: \n  *  `request.requestBody.invoicePaymentDetails` **Added**\n  *  `response.invoicePaymentDetails` **Added**\n* `paygentic.invoicesV2.list()`:  `response.data[].invoicePaymentDetails` **Added**\n* `paygentic.invoicesV2.listProjectedInvoices()`:  `response.data[].invoicePaymentDetails` **Added**\n* `paygentic.invoicesV2.get()`:  `response.invoicePaymentDetails` **Added**\n* `paygentic.invoicesV2.recordInvoicePayment()`:  `response.union(out_of_band).invoice.invoicePaymentDetails` **Added**\n"

@@ -70,6 +70,10 @@ export type Customer = {
    */
   paymentTermDays?: number | undefined;
   /**
+   * How this customer pays a bank-transfer-only invoice, or any invoice while the merchant has payments disabled, in place of the merchant's payment details. Absent when the customer takes the merchant's.
+   */
+  invoicePaymentDetails?: string | undefined;
+  /**
    * The test clock of this customer's contract billing. Applies to contracts only: a subscription keeps its own test clock.
    */
   testClockId?: string | undefined;
@@ -149,6 +153,7 @@ export const Customer$inboundSchema: z.ZodType<
   taxId: z.string().optional(),
   externalId: z.string().optional(),
   paymentTermDays: z.number().int().optional(),
+  invoicePaymentDetails: z.string().optional(),
   testClockId: z.string().optional(),
   taxRates: z.record(z.number()).optional(),
   updatedAt: z.string().datetime({ offset: true }).transform(v => new Date(v)),

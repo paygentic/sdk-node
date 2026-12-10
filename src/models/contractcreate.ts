@@ -66,7 +66,7 @@ export type ContractCreate = {
    */
   autoCharge: boolean;
   /**
-   * Pay the invoices by bank transfer only.
+   * Pay the invoices by bank transfer only. Their invoices print payment details, so the customer or the merchant needs `invoicePaymentDetails`: without them a create with `true` answers 400 `BANK_TRANSFER_ONLY_REQUIRES_PAYMENT_DETAILS`.
    */
   bankTransferOnly: boolean;
   /**

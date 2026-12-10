@@ -233,7 +233,7 @@ export type Subscription = {
    */
   billingStartsAt: Date | null;
   /**
-   * The instant the subscription's billing periods are anchored on: its billing anchor, else its start. Every recurring period boundary is this instant plus a whole number of cadences.
+   * The instant the subscription's billing periods are anchored on: its billing anchor, else its start. Every recurring period boundary is a whole number of cadences from the anchor it resolved from, so an anchor on the 29th to the 31st falls on the last day of a shorter month and returns to its day in the next month that has it. This is the resolved instant, which can sit on a clamped day: a client that steps from it by whole cadences can land on different period ends than the invoices do. Invoice period ends are authoritative.
    */
   billingAnchor: Date;
   /**

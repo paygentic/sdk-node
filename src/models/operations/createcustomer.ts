@@ -57,6 +57,10 @@ export type CreateCustomerRequest = {
    */
   paymentTermDays?: number | undefined;
   /**
+   * How this customer pays a bank-transfer-only invoice, or any invoice while the merchant has payments disabled (no active Stripe or Airwallex account), such as account name, IBAN, BIC and a reference instruction. Free text; line breaks are kept. Replaces the merchant's payment details on this customer's invoices; without it the merchant's apply. Fixed on each invoice when it is issued. Setting it needs the `merchants:write` permission, as the merchant's own payment details do.
+   */
+  invoicePaymentDetails?: string | undefined;
+  /**
    * A test clock of the same merchant, not deleted, that drives this customer's contract billing. Applies to contracts only: a subscription keeps its own test clock. Refused with 400 in production.
    */
   testClockId?: string | undefined;
@@ -121,6 +125,7 @@ export type CreateCustomerRequest$Outbound = {
   externalId?: string | undefined;
   taxRates?: { [k: string]: number } | undefined;
   paymentTermDays?: number | undefined;
+  invoicePaymentDetails?: string | undefined;
   testClockId?: string | undefined;
 };
 
@@ -137,6 +142,7 @@ export const CreateCustomerRequest$outboundSchema: z.ZodType<
   externalId: z.string().optional(),
   taxRates: z.record(z.number()).optional(),
   paymentTermDays: z.number().int().optional(),
+  invoicePaymentDetails: z.string().optional(),
   testClockId: z.string().optional(),
 });
 

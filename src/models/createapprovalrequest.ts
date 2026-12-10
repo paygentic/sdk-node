@@ -45,7 +45,7 @@ export type CreateApprovalRequest = {
   kind?: CreateApprovalRequestKind | undefined;
   note?: string | null | undefined;
   /**
-   * Optional. The real user id to record as the requester. Used when the request is made via a platform-level key on behalf of a human user (e.g. from the platform Next.js frontend). When supplied and the authenticated principal is 'platform', this value overrides the derived principal as the requester. Ignored when the caller is a non-platform API key.
+   * Deprecated and ignored. The requester is always the authenticated caller; a supplied value never names another user.
    */
   actorId?: string | undefined;
 };

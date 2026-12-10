@@ -27,7 +27,7 @@ export type UpdateApprovalRequest = {
   decision: UpdateApprovalRequestDecision;
   note?: string | null | undefined;
   /**
-   * Optional. The real user id performing the action. Used when the request is made via a platform-level key on behalf of a human user. Ignored when the caller is a non-platform API key.
+   * Deprecated and ignored. The reviewer, or the requester of a cancel, is always the authenticated caller; a supplied value never names another user.
    */
   actorId?: string | undefined;
 };

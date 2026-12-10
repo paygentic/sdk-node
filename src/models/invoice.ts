@@ -260,6 +260,10 @@ export type Invoice = {
    */
   paymentTermDays: number | null;
   /**
+   * How to pay this invoice, as the invoice prints it in its "How to pay" block: the customer's `invoicePaymentDetails`, else the merchant's, decided as the invoice issues and never changed after. Set only on a bank-transfer-only invoice, or on an invoice issued while the merchant had payments disabled (no active Stripe or Airwallex account), and only where text was set; null on every other invoice. A bank-transfer-only invoice with null names no account to pay. Before issue it is null, except on an APPROVED invoice that is being issued, or one cancelled after an issue attempt.
+   */
+  invoicePaymentDetails?: string | null | undefined;
+  /**
    * Payment URL for completing payment (only present when status is ISSUED and unpaidAmount > 0)
    */
   paymentUrl?: string | null | undefined;
@@ -460,6 +464,7 @@ export const Invoice$inboundSchema: z.ZodType<Invoice, z.ZodTypeDef, unknown> =
       z.string().datetime({ offset: true }).transform(v => new Date(v)),
     ).optional(),
     paymentTermDays: z.nullable(z.number().int()),
+    invoicePaymentDetails: z.nullable(z.string()).optional(),
     paymentUrl: z.nullable(z.string()).optional(),
     pdfUrl: z.nullable(z.string()).optional(),
     pdfSource: z.nullable(PdfSource$inboundSchema).optional(),

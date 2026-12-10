@@ -1164,6 +1164,11 @@
                     "maximum": 365,
                     "description": "Payment term in days (\"Net X\") of this customer's invoices that belong to the customer rather than to a subscription, such as contract and manual invoices, and of a subscription started for the customer without its own `paymentTermDays`. Without it both take the merchant's `defaultPaymentTermDays`."
                   },
+                  "invoicePaymentDetails": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "How this customer pays a bank-transfer-only invoice, or any invoice while the merchant has payments disabled (no active Stripe or Airwallex account), such as account name, IBAN, BIC and a reference instruction. Free text; line breaks are kept. Replaces the merchant's payment details on this customer's invoices; without it the merchant's apply. Fixed on each invoice when it is issued. Setting it needs the `merchants:write` permission, as the merchant's own payment details do."
+                  },
                   "testClockId": {
                     "type": "string",
                     "description": "A test clock of the same merchant, not deleted, that drives this customer's contract billing. Applies to contracts only: a subscription keeps its own test clock. Refused with 400 in production."
@@ -1461,6 +1466,12 @@
                     "minimum": 0,
                     "maximum": 365,
                     "description": "Payment term in days (\"Net X\") of this customer's invoices that belong to the customer rather than to a subscription, such as contract and manual invoices, and of a subscription started for the customer without its own `paymentTermDays`. Set to null to fall back to the merchant's `defaultPaymentTermDays`. A subscription already started keeps the term it started with."
+                  },
+                  "invoicePaymentDetails": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 2000,
+                    "description": "How this customer pays a bank-transfer-only invoice, or any invoice while the merchant has payments disabled (no active Stripe or Airwallex account). Free text; line breaks are kept. Replaces the merchant's payment details on this customer's invoices. Set to null or an empty string to fall back to the merchant's: where the merchant has none, clearing it answers 400 `PAYMENT_DETAILS_IN_USE_BY_BANK_TRANSFER` while this customer has a bank-transfer-only subscription that is active or awaiting payment, or a bank-transfer-only contract that is a draft, scheduled or active. An invoice already issued keeps the text it was issued with. Setting or clearing it needs the `merchants:write` permission, as the merchant's own payment details do."
                   },
                   "testClockId": {
                     "type": "string",
@@ -7795,7 +7806,7 @@
                   "billingAnchor": {
                     "type": "string",
                     "format": "date-time",
-                    "description": "A billing anchor for this subscription, in place of the plan's. Any instant, past or future. The subscription's billing anchor is its first recurrence on or after `startedAt`, stepping back or forward by whole billing cadences. Example: on a monthly plan, an anchor of '2027-01-31T00:00:00Z' with a start of '2026-10-10T00:00:00Z' gives '2026-10-31T00:00:00Z'. A create is refused with 400 when the resolved anchor does not line up with the usage period anchor of a feature that credits unused balance. Omit it to use the plan's billing anchor. A repeated create that names an anchor resolving to a different instant than the existing subscription's gets 409."
+                    "description": "A billing anchor for this subscription, in place of the plan's. Any instant, past or future. The subscription's billing anchor is its first recurrence on or after `startedAt`, stepping back or forward by whole billing cadences. Example: on a monthly plan, an anchor of '2027-01-31T00:00:00Z' with a start of '2026-10-10T00:00:00Z' gives '2026-10-31T00:00:00Z'. A create is refused with 400 when the resolved anchor does not line up with the usage period anchor of a feature that credits unused balance. A day the month does not have, such as the 31st of a 30-day month, bills on that month's last day, and the boundary returns to the original day in the next month that has it. Omit it to use the plan's billing anchor. A repeated create gets 409 when it names an anchor that resolves to a different instant than the existing subscription's, or one that differs from the anchor the subscription was created from, even when both resolve to the same instant. The `billingAnchor` a response returns is the resolved instant, so a replay must send the anchor of the original request, not that value."
                   },
                   "testClockId": {
                     "type": "string",
@@ -17014,6 +17025,11 @@
             "maximum": 365,
             "description": "Payment term in days of this customer's invoices that belong to the customer rather than to a subscription, and of subscriptions started for it without their own term. Absent when the customer takes the merchant's `defaultPaymentTermDays`."
           },
+          "invoicePaymentDetails": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "How this customer pays a bank-transfer-only invoice, or any invoice while the merchant has payments disabled, in place of the merchant's payment details. Absent when the customer takes the merchant's."
+          },
           "testClockId": {
             "type": "string",
             "description": "The test clock of this customer's contract billing. Applies to contracts only: a subscription keeps its own test clock."
@@ -20782,7 +20798,7 @@
           "billingAnchor": {
             "type": "string",
             "format": "date-time",
-            "description": "The instant the subscription's billing periods are anchored on: its billing anchor, else its start. Every recurring period boundary is this instant plus a whole number of cadences."
+            "description": "The instant the subscription's billing periods are anchored on: its billing anchor, else its start. Every recurring period boundary is a whole number of cadences from the anchor it resolved from, so an anchor on the 29th to the 31st falls on the last day of a shorter month and returns to its day in the next month that has it. This is the resolved instant, which can sit on a clamped day: a client that steps from it by whole cadences can land on different period ends than the invoices do. Invoice period ends are authoritative."
           },
           "billingCadence": {
             "type": "string",
@@ -23285,7 +23301,7 @@
           },
           "bankTransferOnly": {
             "type": "boolean",
-            "description": "Pay the invoices by bank transfer only."
+            "description": "Pay the invoices by bank transfer only. Their invoices print payment details, so the customer or the merchant needs `invoicePaymentDetails`: without them a create with `true` answers 400 `BANK_TRANSFER_ONLY_REQUIRES_PAYMENT_DETAILS`."
           },
           "autoApprove": {
             "$ref": "#/components/schemas/ContractAutoApprove"
@@ -23515,7 +23531,7 @@
           },
           "bankTransferOnly": {
             "type": "boolean",
-            "description": "Pay the invoices by bank transfer only."
+            "description": "Pay the invoices by bank transfer only. Their invoices print payment details, so turning it on needs `invoicePaymentDetails` on the customer or the merchant: without them it answers 400 `BANK_TRANSFER_ONLY_REQUIRES_PAYMENT_DETAILS`. A contract that has it on stays editable after they are cleared."
           },
           "terminatedAt": {
             "type": [
@@ -24706,6 +24722,11 @@
             "type": "integer",
             "nullable": true,
             "description": "Payment term in days (\"Net X\"). On a DRAFT that belongs to a customer, the term set on it with `PATCH /v2/invoices/{id}`, or null when none is set and the invoice follows its customer's or merchant's term. Once issued, the term recorded on it at issue, or null where none was recorded. `dueAt` is the authoritative due date."
+          },
+          "invoicePaymentDetails": {
+            "type": "string",
+            "nullable": true,
+            "description": "How to pay this invoice, as the invoice prints it in its \"How to pay\" block: the customer's `invoicePaymentDetails`, else the merchant's, decided as the invoice issues and never changed after. Set only on a bank-transfer-only invoice, or on an invoice issued while the merchant had payments disabled (no active Stripe or Airwallex account), and only where text was set; null on every other invoice. A bank-transfer-only invoice with null names no account to pay. Before issue it is null, except on an APPROVED invoice that is being issued, or one cancelled after an issue attempt."
           },
           "paymentUrl": {
             "type": "string",
@@ -27387,7 +27408,7 @@
           "requester": {
             "type": "string",
             "minLength": 1,
-            "description": "Optional. The maker submitting the order. Derived from the authenticated principal; only a platform key may set it explicitly."
+            "description": "Deprecated and ignored. The maker is always the authenticated caller; a supplied value never names another user."
           },
           "note": {
             "type": "string",
@@ -28295,7 +28316,7 @@
           "actorId": {
             "type": "string",
             "maxLength": 128,
-            "description": "Optional. The real user id to record as the requester. Used when the request is made via a platform-level key on behalf of a human user (e.g. from the platform Next.js frontend). When supplied and the authenticated principal is 'platform', this value overrides the derived principal as the requester. Ignored when the caller is a non-platform API key."
+            "description": "Deprecated and ignored. The requester is always the authenticated caller; a supplied value never names another user."
           }
         }
       },
@@ -28322,7 +28343,7 @@
           "actorId": {
             "type": "string",
             "maxLength": 128,
-            "description": "Optional. The real user id performing the action. Used when the request is made via a platform-level key on behalf of a human user. Ignored when the caller is a non-platform API key."
+            "description": "Deprecated and ignored. The reviewer, or the requester of a cancel, is always the authenticated caller; a supplied value never names another user."
           }
         }
       },
