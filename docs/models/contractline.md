@@ -13,10 +13,11 @@ let value: ContractLine = {
   billableMetricId: "<id>",
   copiedFromPriceId: "<id>",
   price: {
-    model: "CTS",
+    model: "Jetta",
     properties: {
       "key": "<value>",
       "key1": "<value>",
+      "key2": "<value>",
     },
   },
   quantity: "<value>",

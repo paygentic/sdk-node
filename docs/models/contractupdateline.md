@@ -18,10 +18,11 @@ const value: models.ContractExistingLineEntry = {
 const value: models.ContractItemLineEntry = {
   itemId: "<id>",
   price: {
-    model: "CTS",
+    model: "Jetta",
     properties: {
       "key": "<value>",
       "key1": "<value>",
+      "key2": "<value>",
     },
   },
   billingCadence: "<value>",

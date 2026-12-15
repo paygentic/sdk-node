@@ -2,18 +2,18 @@ speakeasyVersion: 1.761.4
 sources:
     Paygentic API:
         sourceNamespace: paygentic-api
-        sourceRevisionDigest: sha256:d1aa18039f50efbacd4fe1d77256e487bf853aa06f210a983ea16799d3dcb0c6
-        sourceBlobDigest: sha256:28c1ee0f4a2eabb7add36f92668ccb57d401872e477396c01f00dddd8b601a7e
+        sourceRevisionDigest: sha256:0d3424d9bf1375060f6040027906de3d6db3d99e09506618a7dd776e20ca3263
+        sourceBlobDigest: sha256:607cbbfe35eb5ad96b4ae9f109e19890f211a8a0230d03d6e73ec29af722cd79
         tags:
             - latest
 targets:
     typescript:
         source: Paygentic API
         sourceNamespace: paygentic-api
-        sourceRevisionDigest: sha256:d1aa18039f50efbacd4fe1d77256e487bf853aa06f210a983ea16799d3dcb0c6
-        sourceBlobDigest: sha256:28c1ee0f4a2eabb7add36f92668ccb57d401872e477396c01f00dddd8b601a7e
+        sourceRevisionDigest: sha256:0d3424d9bf1375060f6040027906de3d6db3d99e09506618a7dd776e20ca3263
+        sourceBlobDigest: sha256:607cbbfe35eb5ad96b4ae9f109e19890f211a8a0230d03d6e73ec29af722cd79
         codeSamplesNamespace: paygentic-api-typescript-code-samples
-        codeSamplesRevisionDigest: sha256:a5ceff1015d110987d2d49efd5b3885dd770faf0dbc4be58b215ffc5fecf8456
+        codeSamplesRevisionDigest: sha256:8824a6947f047cd087e2d0045463496b387a7a7fdcc410837a3049a3273bc921
 workflow:
     workflowVersion: 1.0.0
     speakeasyVersion: 1.761.4

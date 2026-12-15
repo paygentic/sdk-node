@@ -6,6 +6,7 @@ import * as z from "zod/v3";
 import { safeParse } from "../lib/schemas.js";
 import { ClosedEnum } from "../types/enums.js";
 import { Result as SafeParseResult } from "../types/fp.js";
+import { ChangeReason, ChangeReason$inboundSchema } from "./changereason.js";
 import {
   ContractAutoApprove,
   ContractAutoApprove$inboundSchema,
@@ -23,6 +24,10 @@ import {
   ContractPendingChange,
   ContractPendingChange$inboundSchema,
 } from "./contractpendingchange.js";
+import {
+  ContractPromptPaymentDiscount,
+  ContractPromptPaymentDiscount$inboundSchema,
+} from "./contractpromptpaymentdiscount.js";
 import {
   ContractStatus,
   ContractStatus$inboundSchema,
@@ -93,9 +98,17 @@ export type Contract = {
    */
   upliftPercent: string | null;
   /**
+   * The prompt payment discount the contract offers, or null for none.
+   */
+  promptPaymentDiscount: ContractPromptPaymentDiscount | null;
+  /**
    * The term of each renewal: `off`, or an ISO 8601 duration such as `P1Y`.
    */
   autoRenewal?: string | undefined;
+  /**
+   * Why a change was made. `correction` repairs data that was entered wrong; `migration` moves a contract from another system; `commercial` is a real change to the deal; `contractual` applies a step the original contract scheduled, such as an annual uplift. Defaults to `unspecified`.
+   */
+  changeReason?: ChangeReason | undefined;
   note: string | null;
   autoCharge: boolean;
   bankTransferOnly: boolean;
@@ -174,7 +187,11 @@ export const Contract$inboundSchema: z.ZodType<
     z.string().datetime({ offset: true }).transform(v => new Date(v)),
   ),
   upliftPercent: z.nullable(z.string()),
+  promptPaymentDiscount: z.nullable(
+    ContractPromptPaymentDiscount$inboundSchema,
+  ),
   autoRenewal: z.string().optional(),
+  changeReason: ChangeReason$inboundSchema.optional(),
   note: z.nullable(z.string()),
   autoCharge: z.boolean(),
   bankTransferOnly: z.boolean(),

@@ -3,6 +3,7 @@
  */
 
 import * as z from "zod/v3";
+import { ChangeReason, ChangeReason$outboundSchema } from "./changereason.js";
 import {
   ContractExistingLineEntry,
   ContractExistingLineEntry$Outbound,
@@ -18,6 +19,11 @@ import {
   ContractPlanVersionLineEntry$Outbound,
   ContractPlanVersionLineEntry$outboundSchema,
 } from "./contractplanversionlineentry.js";
+import {
+  ContractPromptPaymentDiscount,
+  ContractPromptPaymentDiscount$Outbound,
+  ContractPromptPaymentDiscount$outboundSchema,
+} from "./contractpromptpaymentdiscount.js";
 
 export type AutoApprove = {
   contract?: boolean | undefined;
@@ -55,9 +61,17 @@ export type ContractUpdate = {
    */
   upliftPercent?: string | null | undefined;
   /**
+   * The prompt payment discount to offer, or null for none. Left out on a PATCH, it keeps its value. `percent` must be greater than 0 and less than 100, and `windowDays` at least 1, or the request is refused with a 400. No other setting is checked against it.
+   */
+  promptPaymentDiscount?: ContractPromptPaymentDiscount | null | undefined;
+  /**
    * The term of each renewal: `off`, or an ISO 8601 duration of one day or more, such as `P1Y`. Changed like any other field, through the pending change.
    */
   autoRenewal?: string | undefined;
+  /**
+   * Why a change was made. `correction` repairs data that was entered wrong; `migration` moves a contract from another system; `commercial` is a real change to the deal; `contractual` applies a step the original contract scheduled, such as an annual uplift. Defaults to `unspecified`.
+   */
+  changeReason?: ChangeReason | undefined;
   note?: string | null | undefined;
   /**
    * Charge the invoices with the customer's stored payment method.
@@ -145,7 +159,12 @@ export type ContractUpdate$Outbound = {
   billingAnchor?: string | null | undefined;
   billingStartsAt?: string | null | undefined;
   upliftPercent?: string | null | undefined;
+  promptPaymentDiscount?:
+    | ContractPromptPaymentDiscount$Outbound
+    | null
+    | undefined;
   autoRenewal?: string | undefined;
+  changeReason?: string | undefined;
   note?: string | null | undefined;
   autoCharge?: boolean | undefined;
   bankTransferOnly?: boolean | undefined;
@@ -179,7 +198,11 @@ export const ContractUpdate$outboundSchema: z.ZodType<
   billingStartsAt: z.nullable(z.date().transform(v => v.toISOString()))
     .optional(),
   upliftPercent: z.nullable(z.string()).optional(),
+  promptPaymentDiscount: z.nullable(
+    ContractPromptPaymentDiscount$outboundSchema,
+  ).optional(),
   autoRenewal: z.string().optional(),
+  changeReason: ChangeReason$outboundSchema.optional(),
   note: z.nullable(z.string()).optional(),
   autoCharge: z.boolean().optional(),
   bankTransferOnly: z.boolean().optional(),

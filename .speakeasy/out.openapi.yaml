@@ -16417,6 +16417,7 @@
           "externalReferences:read",
           "merchantIntegrations:read",
           "accountingConnections:read",
+          "arrImports:read",
           "webhooks:read",
           "testClocks:read",
           "approvals:read",
@@ -16465,6 +16466,7 @@
           "externalReferences:write",
           "merchantIntegrations:write",
           "accountingConnections:write",
+          "arrImports:write",
           "webhooks:write",
           "testClocks:write",
           "approvals:write",
@@ -22336,6 +22338,37 @@
           }
         }
       },
+      "ContractPromptPaymentDiscount": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A discount for paying early: a percentage off the invoice when the customer pays within a number of days of the invoice's issue. The terms are part of the contract version, so a change to them waits in the pending change until it is approved. Invoices issued after that carry the offer.",
+        "required": [
+          "type",
+          "percent",
+          "windowDays"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "percentage"
+            ],
+            "x-speakeasy-unknown-values": "allow",
+            "description": "The kind of discount. Only `percentage` exists."
+          },
+          "percent": {
+            "type": "string",
+            "pattern": "^\\d+(\\.\\d{1,6})?$",
+            "description": "The discount, in percent, as a decimal string with at most 6 decimal places. It must be greater than 0 and less than 100, for example `2.5`."
+          },
+          "windowDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 36500,
+            "description": "The number of days after the invoice is issued in which paying takes the discount. At least 1."
+          }
+        }
+      },
       "ContractAutoApprove": {
         "type": "object",
         "required": [
@@ -22571,6 +22604,7 @@
           "billingAnchor",
           "billingStartsAt",
           "upliftPercent",
+          "promptPaymentDiscount",
           "note",
           "autoCharge",
           "bankTransferOnly",
@@ -22616,9 +22650,23 @@
             ],
             "description": "The yearly price uplift, in percent, from 0 to 10000. A contract with a higher uplift is kept as a draft with a `CONTRACT_UPLIFT_OUT_OF_RANGE` validation error and cannot be approved."
           },
+          "promptPaymentDiscount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContractPromptPaymentDiscount"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The prompt payment discount the contract offers, or null for none."
+          },
           "autoRenewal": {
             "type": "string",
             "description": "The term of each renewal: `off`, or an ISO 8601 duration such as `P1Y`."
+          },
+          "changeReason": {
+            "$ref": "#/components/schemas/ChangeReason"
           },
           "note": {
             "type": [
@@ -22858,6 +22906,7 @@
           "billingAnchor",
           "billingStartsAt",
           "upliftPercent",
+          "promptPaymentDiscount",
           "note",
           "autoCharge",
           "bankTransferOnly",
@@ -22966,9 +23015,23 @@
             ],
             "description": "The yearly price uplift, in percent, from 0 to 10000. A contract with a higher uplift is kept as a draft with a `CONTRACT_UPLIFT_OUT_OF_RANGE` validation error and cannot be approved."
           },
+          "promptPaymentDiscount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContractPromptPaymentDiscount"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The prompt payment discount the contract offers, or null for none."
+          },
           "autoRenewal": {
             "type": "string",
             "description": "The term of each renewal: `off`, or an ISO 8601 duration such as `P1Y`."
+          },
+          "changeReason": {
+            "$ref": "#/components/schemas/ChangeReason"
           },
           "note": {
             "type": [
@@ -23285,6 +23348,17 @@
             "pattern": "^\\d+(\\.\\d+)?$",
             "description": "The yearly price uplift, in percent, from 0 to 10000. A contract with a higher uplift is kept as a draft with a `CONTRACT_UPLIFT_OUT_OF_RANGE` validation error and cannot be approved."
           },
+          "promptPaymentDiscount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContractPromptPaymentDiscount"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The prompt payment discount to offer, or null for none. Left out on a PATCH, it keeps its value. `percent` must be greater than 0 and less than 100, and `windowDays` at least 1, or the request is refused with a 400. No other setting is checked against it."
+          },
           "autoRenewal": {
             "type": "string",
             "description": "The term of each renewal: `off`, or an ISO 8601 duration of one day or more, such as `P1Y`. The renewal job creates the next contract this long, starting at `contractEnd`, the merchant's `contractRenewalLeadTime` before it. Left out on create, the contract takes the merchant's `contractAutoRenewalDefault`."
@@ -23515,9 +23589,24 @@
             "pattern": "^\\d+(\\.\\d+)?$",
             "description": "The yearly price uplift, in percent, from 0 to 10000. A contract with a higher uplift is kept as a draft with a `CONTRACT_UPLIFT_OUT_OF_RANGE` validation error and cannot be approved."
           },
+          "promptPaymentDiscount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContractPromptPaymentDiscount"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The prompt payment discount to offer, or null for none. Left out on a PATCH, it keeps its value. `percent` must be greater than 0 and less than 100, and `windowDays` at least 1, or the request is refused with a 400. No other setting is checked against it."
+          },
           "autoRenewal": {
             "type": "string",
             "description": "The term of each renewal: `off`, or an ISO 8601 duration of one day or more, such as `P1Y`. Changed like any other field, through the pending change."
+          },
+          "changeReason": {
+            "$ref": "#/components/schemas/ChangeReason",
+            "description": "Optional: why the change is made. Once approved, a change counts in ARR as upsell or downsell, unless its reason is `correction`. A `correction` repairs data that was entered wrong: ARR restates the opening of the month it is approved in instead. A change that stops the contract counting, such as an earlier end, counts as churn whatever its reason. Left out, a change this PATCH opens is `unspecified`, and a draft or pending change keeps its reason."
           },
           "note": {
             "type": [

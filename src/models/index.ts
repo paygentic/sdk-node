@@ -31,6 +31,7 @@ export * from "./contractpendingchange.js";
 export * from "./contractplanversionlineentry.js";
 export * from "./contractprojectedinvoice.js";
 export * from "./contractprojectedlineitem.js";
+export * from "./contractpromptpaymentdiscount.js";
 export * from "./contractratetype.js";
 export * from "./contractstatus.js";
 export * from "./contractsupplyscope.js";

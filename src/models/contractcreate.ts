@@ -23,6 +23,11 @@ import {
   ContractPlanVersionLineEntry$Outbound,
   ContractPlanVersionLineEntry$outboundSchema,
 } from "./contractplanversionlineentry.js";
+import {
+  ContractPromptPaymentDiscount,
+  ContractPromptPaymentDiscount$Outbound,
+  ContractPromptPaymentDiscount$outboundSchema,
+} from "./contractpromptpaymentdiscount.js";
 
 export type ContractCreateLine =
   | ContractItemLineEntry
@@ -56,6 +61,10 @@ export type ContractCreate = {
    * The yearly price uplift, in percent, from 0 to 10000. A contract with a higher uplift is kept as a draft with a `CONTRACT_UPLIFT_OUT_OF_RANGE` validation error and cannot be approved.
    */
   upliftPercent?: string | null | undefined;
+  /**
+   * The prompt payment discount to offer, or null for none. Left out on a PATCH, it keeps its value. `percent` must be greater than 0 and less than 100, and `windowDays` at least 1, or the request is refused with a 400. No other setting is checked against it.
+   */
+  promptPaymentDiscount?: ContractPromptPaymentDiscount | null | undefined;
   /**
    * The term of each renewal: `off`, or an ISO 8601 duration of one day or more, such as `P1Y`. The renewal job creates the next contract this long, starting at `contractEnd`, the merchant's `contractRenewalLeadTime` before it. Left out on create, the contract takes the merchant's `contractAutoRenewalDefault`.
    */
@@ -117,6 +126,10 @@ export type ContractCreate$Outbound = {
   billingAnchor?: string | null | undefined;
   billingStartsAt?: string | null | undefined;
   upliftPercent?: string | null | undefined;
+  promptPaymentDiscount?:
+    | ContractPromptPaymentDiscount$Outbound
+    | null
+    | undefined;
   autoRenewal?: string | undefined;
   note?: string | null | undefined;
   autoCharge: boolean;
@@ -145,6 +158,9 @@ export const ContractCreate$outboundSchema: z.ZodType<
   billingStartsAt: z.nullable(z.date().transform(v => v.toISOString()))
     .optional(),
   upliftPercent: z.nullable(z.string()).optional(),
+  promptPaymentDiscount: z.nullable(
+    ContractPromptPaymentDiscount$outboundSchema,
+  ).optional(),
   autoRenewal: z.string().optional(),
   note: z.nullable(z.string()).optional(),
   autoCharge: z.boolean(),

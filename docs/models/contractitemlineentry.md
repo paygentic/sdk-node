@@ -10,10 +10,11 @@ import { ContractItemLineEntry } from "@paygentic/sdk/models";
 let value: ContractItemLineEntry = {
   itemId: "<id>",
   price: {
-    model: "CTS",
+    model: "Jetta",
     properties: {
       "key": "<value>",
       "key1": "<value>",
+      "key2": "<value>",
     },
   },
   billingCadence: "<value>",
