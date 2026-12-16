@@ -5,6 +5,7 @@
 import * as z from "zod/v3";
 import { safeParse } from "../../lib/schemas.js";
 import { Result as SafeParseResult } from "../../types/fp.js";
+import { smartUnion } from "../../types/smartUnion.js";
 import { ErrorT, ErrorT$inboundSchema } from "./error.js";
 import { SDKValidationError } from "./sdkvalidationerror.js";
 import {
@@ -22,7 +23,7 @@ export const BadRequest$inboundSchema: z.ZodType<
   BadRequest,
   z.ZodTypeDef,
   unknown
-> = z.union([ErrorT$inboundSchema, ValidationError$inboundSchema]);
+> = smartUnion([ErrorT$inboundSchema, ValidationError$inboundSchema]);
 
 export function badRequestFromJSON(
   jsonString: string,

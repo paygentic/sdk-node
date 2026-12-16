@@ -5,6 +5,7 @@
 import * as z from "zod/v3";
 import { safeParse } from "../lib/schemas.js";
 import { Result as SafeParseResult } from "../types/fp.js";
+import { smartUnion } from "../types/smartUnion.js";
 import { SDKValidationError } from "./errors/sdkvalidationerror.js";
 
 export type IntervalChangeMetadata = string | number | boolean;
@@ -14,7 +15,7 @@ export const IntervalChangeMetadata$inboundSchema: z.ZodType<
   IntervalChangeMetadata,
   z.ZodTypeDef,
   unknown
-> = z.union([z.string(), z.number(), z.boolean()]);
+> = smartUnion([z.string(), z.number(), z.boolean()]);
 /** @internal */
 export type IntervalChangeMetadata$Outbound = string | number | boolean;
 
@@ -23,7 +24,7 @@ export const IntervalChangeMetadata$outboundSchema: z.ZodType<
   IntervalChangeMetadata$Outbound,
   z.ZodTypeDef,
   IntervalChangeMetadata
-> = z.union([z.string(), z.number(), z.boolean()]);
+> = smartUnion([z.string(), z.number(), z.boolean()]);
 
 export function intervalChangeMetadataToJSON(
   intervalChangeMetadata: IntervalChangeMetadata,

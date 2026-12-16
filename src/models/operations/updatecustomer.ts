@@ -4,6 +4,7 @@
 
 import * as z from "zod/v3";
 import { remap as remap$ } from "../../lib/primitives.js";
+import { smartUnion } from "../../types/smartUnion.js";
 
 export type TaxRates = number | { [k: string]: number };
 
@@ -69,7 +70,7 @@ export const TaxRates$outboundSchema: z.ZodType<
   TaxRates$Outbound,
   z.ZodTypeDef,
   TaxRates
-> = z.union([z.number(), z.record(z.number())]);
+> = smartUnion([z.number(), z.record(z.number())]);
 
 export function taxRatesToJSON(taxRates: TaxRates): string {
   return JSON.stringify(TaxRates$outboundSchema.parse(taxRates));
@@ -123,7 +124,7 @@ export const UpdateCustomerRequestBody$outboundSchema: z.ZodType<
   paymentTermDays: z.nullable(z.number().int()).optional(),
   invoicePaymentDetails: z.nullable(z.string()).optional(),
   testClockId: z.nullable(z.string()).optional(),
-  taxRates: z.union([z.number(), z.record(z.number())]).optional(),
+  taxRates: smartUnion([z.number(), z.record(z.number())]).optional(),
   notificationSettings: z.lazy(() => NotificationSettings$outboundSchema)
     .optional(),
 });

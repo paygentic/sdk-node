@@ -3,6 +3,7 @@
  */
 
 import * as z from "zod/v3";
+import { smartUnion } from "../types/smartUnion.js";
 import { ChangeReason, ChangeReason$outboundSchema } from "./changereason.js";
 import {
   ContractExistingLineEntry,
@@ -134,7 +135,7 @@ export const ContractUpdateLine$outboundSchema: z.ZodType<
   ContractUpdateLine$Outbound,
   z.ZodTypeDef,
   ContractUpdateLine
-> = z.union([
+> = smartUnion([
   ContractItemLineEntry$outboundSchema,
   ContractExistingLineEntry$outboundSchema,
   ContractPlanVersionLineEntry$outboundSchema,
@@ -210,7 +211,7 @@ export const ContractUpdate$outboundSchema: z.ZodType<
   terminationReason: z.nullable(z.string()).optional(),
   autoApprove: z.lazy(() => AutoApprove$outboundSchema).optional(),
   lines: z.array(
-    z.union([
+    smartUnion([
       ContractItemLineEntry$outboundSchema,
       ContractExistingLineEntry$outboundSchema,
       ContractPlanVersionLineEntry$outboundSchema,

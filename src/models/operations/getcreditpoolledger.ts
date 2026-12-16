@@ -6,6 +6,7 @@ import * as z from "zod/v3";
 import { safeParse } from "../../lib/schemas.js";
 import { ClosedEnum } from "../../types/enums.js";
 import { Result as SafeParseResult } from "../../types/fp.js";
+import { smartUnion } from "../../types/smartUnion.js";
 import { SDKValidationError } from "../errors/sdkvalidationerror.js";
 import * as models from "../index.js";
 
@@ -118,7 +119,7 @@ export const GetCreditPoolLedgerResponse$inboundSchema: z.ZodType<
   GetCreditPoolLedgerResponse,
   z.ZodTypeDef,
   unknown
-> = z.union([
+> = smartUnion([
   models.CreditPoolLedgerItemizedResponse$inboundSchema,
   models.CreditPoolLedgerBucketedResponse$inboundSchema,
 ]);

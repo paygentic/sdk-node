@@ -5,6 +5,7 @@
 import * as z from "zod/v3";
 import { safeParse } from "../lib/schemas.js";
 import { Result as SafeParseResult } from "../types/fp.js";
+import { smartUnion } from "../types/smartUnion.js";
 import { SDKValidationError } from "./errors/sdkvalidationerror.js";
 
 export type SubscriptionMetadata = string | number | boolean;
@@ -14,7 +15,7 @@ export const SubscriptionMetadata$inboundSchema: z.ZodType<
   SubscriptionMetadata,
   z.ZodTypeDef,
   unknown
-> = z.union([z.string(), z.number(), z.boolean()]);
+> = smartUnion([z.string(), z.number(), z.boolean()]);
 /** @internal */
 export type SubscriptionMetadata$Outbound = string | number | boolean;
 
@@ -23,7 +24,7 @@ export const SubscriptionMetadata$outboundSchema: z.ZodType<
   SubscriptionMetadata$Outbound,
   z.ZodTypeDef,
   SubscriptionMetadata
-> = z.union([z.string(), z.number(), z.boolean()]);
+> = smartUnion([z.string(), z.number(), z.boolean()]);
 
 export function subscriptionMetadataToJSON(
   subscriptionMetadata: SubscriptionMetadata,

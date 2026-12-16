@@ -3,6 +3,7 @@
  */
 
 import * as z from "zod/v3";
+import { smartUnion } from "../types/smartUnion.js";
 import {
   PlanLineInput,
   PlanLineInput$Outbound,
@@ -22,7 +23,7 @@ export const PlanLineRef$outboundSchema: z.ZodType<
   PlanLineRef$Outbound,
   z.ZodTypeDef,
   PlanLineRef
-> = z.union([PlanLineInput$outboundSchema, z.string()]);
+> = smartUnion([PlanLineInput$outboundSchema, z.string()]);
 
 export function planLineRefToJSON(planLineRef: PlanLineRef): string {
   return JSON.stringify(PlanLineRef$outboundSchema.parse(planLineRef));
