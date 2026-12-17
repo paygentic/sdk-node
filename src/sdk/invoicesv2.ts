@@ -146,7 +146,7 @@ export class InvoicesV2 extends ClientSDK {
    * Settle an unpaid invoice in status `ISSUED` or `PAYMENT_FAILED`. The `method` field selects how.
    *
    * - `hosted_link`: create a new hosted payment link and email it to the customer. The invoice stays unpaid until the customer pays on the link. Each call replaces the previous link. A payment link expires after 30 days; to collect an invoice whose link has expired, call this method again.
-   * - `out_of_band`: record a payment that you collected outside Paygentic. The invoice changes to `PAID` immediately. A second call returns 409.
+   * - `out_of_band`: record a payment that you collected outside Paygentic. The invoice changes to `PAID` immediately. A second call returns 409. Pass `amount` and `receivedAt` to take a prompt payment discount: the discounted amount received on or before the discount deadline takes it, and the amount due always settles the invoice. Any other amount, a `receivedAt` before `issuedAt` or in the future, returns 400 and leaves the invoice unchanged; the message names the amount due, the discounted amount and the deadline.
    *
    * For `hosted_link`, an invoice that does not exist returns 404, the same as an invoice of another merchant.
    *

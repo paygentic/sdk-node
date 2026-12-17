@@ -12,6 +12,7 @@ export const InvoicePaymentLinkErrorCode = {
   InvoiceNotLinkableStatus: "INVOICE_NOT_LINKABLE_STATUS",
   InvoiceNoBalance: "INVOICE_NO_BALANCE",
   MerchantNoPaymentAccount: "MERCHANT_NO_PAYMENT_ACCOUNT",
+  InvoiceBankTransferOnly: "INVOICE_BANK_TRANSFER_ONLY",
 } as const;
 /**
  * Why Paygentic cannot create a payment link for the invoice.

@@ -7708,7 +7708,7 @@
                 "properties": {
                   "autoCharge": {
                     "type": "boolean",
-                    "description": "Enable automatic charging of invoices using stored payment methods. When true, invoices will be automatically paid using off-session payment. Defaults to false.",
+                    "description": "Enable automatic charging of invoices using stored payment methods. When true, invoices will be automatically paid using off-session payment. Defaults to false. At a merchant with a tax account, auto-charge and bank-transfer-only billing never reach checkout, where the customer's address is asked for, so they need the customer's two-letter country: unless `taxExempt` is true, starting the subscription (on create, or when a proposal is approved) with `autoCharge: true` or `metadata.bankTransferOnly: true` for a customer without one answers 400 `ADDRESS_COUNTRY_REQUIRED`, and nothing is started.",
                     "default": false
                   },
                   "taxExempt": {
@@ -8111,11 +8111,11 @@
                   },
                   "autoCharge": {
                     "type": "boolean",
-                    "description": "Enable or disable automatic charging of invoices using stored payment methods."
+                    "description": "Enable or disable automatic charging of invoices using stored payment methods. At a merchant with a tax account, auto-charge and bank-transfer-only billing never reach checkout, where the customer's address is asked for, so they need the customer's two-letter country: turning it on for a subscription that is not tax-exempt, for a customer without one, answers 400 `ADDRESS_COUNTRY_REQUIRED`, and nothing changes."
                   },
                   "taxExempt": {
                     "type": "boolean",
-                    "description": "When true, forces tax rate to 0%."
+                    "description": "When true, forces tax rate to 0%. Setting it to false on an auto-charge or bank-transfer-only subscription at a merchant with a tax account needs the customer's two-letter country: without one it answers 400 `ADDRESS_COUNTRY_REQUIRED`, and nothing changes."
                   },
                   "minimumAccountBalance": {
                     "type": "string",
@@ -9901,6 +9901,7 @@
                 "CLOSED",
                 "CALCULATING",
                 "DRAFT",
+                "APPROVED",
                 "ISSUED",
                 "PAYMENT_FAILED",
                 "PAID",
@@ -10673,7 +10674,7 @@
           "Invoices V2"
         ],
         "summary": "Settle Invoice Payment",
-        "description": "Settle an unpaid invoice in status `ISSUED` or `PAYMENT_FAILED`. The `method` field selects how.\n\n- `hosted_link`: create a new hosted payment link and email it to the customer. The invoice stays unpaid until the customer pays on the link. Each call replaces the previous link. A payment link expires after 30 days; to collect an invoice whose link has expired, call this method again.\n- `out_of_band`: record a payment that you collected outside Paygentic. The invoice changes to `PAID` immediately. A second call returns 409.\n\nFor `hosted_link`, an invoice that does not exist returns 404, the same as an invoice of another merchant.\n\nPaygentic selects the payment provider from your connected payment account. The response reports the provider.\n\n**Warning:** each `hosted_link` call creates a new link and sends the customer a new email. Do not retry a `hosted_link` call after a timeout: first read the invoice to see if a new link exists.",
+        "description": "Settle an unpaid invoice in status `ISSUED` or `PAYMENT_FAILED`. The `method` field selects how.\n\n- `hosted_link`: create a new hosted payment link and email it to the customer. The invoice stays unpaid until the customer pays on the link. Each call replaces the previous link. A payment link expires after 30 days; to collect an invoice whose link has expired, call this method again.\n- `out_of_band`: record a payment that you collected outside Paygentic. The invoice changes to `PAID` immediately. A second call returns 409. Pass `amount` and `receivedAt` to take a prompt payment discount: the discounted amount received on or before the discount deadline takes it, and the amount due always settles the invoice. Any other amount, a `receivedAt` before `issuedAt` or in the future, returns 400 and leaves the invoice unchanged; the message names the amount due, the discounted amount and the deadline.\n\nFor `hosted_link`, an invoice that does not exist returns 404, the same as an invoice of another merchant.\n\nPaygentic selects the payment provider from your connected payment account. The response reports the provider.\n\n**Warning:** each `hosted_link` call creates a new link and sends the customer a new email. Do not retry a `hosted_link` call after a timeout: first read the invoice to see if a new link exists.",
         "operationId": "recordInvoicePayment",
         "parameters": [
           {
@@ -10704,6 +10705,15 @@
                     "type": "string",
                     "maxLength": 500,
                     "description": "Optional note for `out_of_band` that describes how you received the payment (for example, 'Wire transfer received 2026-03-25'). Ignored for `hosted_link`."
+                  },
+                  "amount": {
+                    "type": "string",
+                    "description": "For `out_of_band`: the amount you received, as a decimal string in the invoice currency (for example `1560.00`). It must be the amount due, which settles the invoice, or the invoice's `promptPaymentDiscount.discountedAmount`, which settles it only when `receivedAt` is on or before `promptPaymentDiscount.discountDeadline` (UTC date) and takes the discount. Any other amount returns 400 naming the amount due, the discounted amount and the deadline; part-payments are not supported. When omitted, the amount due is assumed and no discount is taken. Ignored for `hosted_link`."
+                  },
+                  "receivedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "For `out_of_band`: when you received the payment. It becomes the invoice's `paidAt`. It cannot be before the invoice's `issuedAt` or after the current time (the test clock's time for a test-clock customer or subscription), or the request returns 400. A payment recorded days later keeps the discount if it was received by the deadline. Defaults to the time of the request. Ignored for `hosted_link`."
                   }
                 }
               }
@@ -10755,7 +10765,7 @@
             }
           },
           "422": {
-            "description": "`hosted_link` only: Paygentic cannot create a payment link. The `code` field gives the cause: `INVOICE_NOT_LINKABLE_STATUS` (the invoice is not `ISSUED` or `PAYMENT_FAILED`; do not retry), `INVOICE_NO_BALANCE` (no amount is unpaid; treat the invoice as paid), or `MERCHANT_NO_PAYMENT_ACCOUNT` (the merchant has no connected payment account; retry after onboarding is complete).",
+            "description": "`hosted_link` only: Paygentic cannot create a payment link. The `code` field gives the cause: `INVOICE_NOT_LINKABLE_STATUS` (the invoice is not `ISSUED` or `PAYMENT_FAILED`; do not retry), `INVOICE_NO_BALANCE` (no amount is unpaid; treat the invoice as paid), `MERCHANT_NO_PAYMENT_ACCOUNT` (the merchant has no connected payment account; retry after onboarding is complete), or `INVOICE_BANK_TRANSFER_ONLY` (the invoice's subscription or contract is paid by bank transfer only, so no card payment is offered; do not retry).",
             "content": {
               "application/json": {
                 "schema": {
@@ -10841,6 +10851,16 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The invoice was paid by taking its prompt payment discount, so Paygentic does not refund it. Refund it in Quaderno and at the bank by hand.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
@@ -12457,7 +12477,7 @@
       "get": {
         "operationId": "getRevenue",
         "summary": "Get revenue summary",
-        "description": "Returns revenue summary with invoice and payment breakdowns (outstanding/paid/writtenOff), plus a time-series trend. Revenue is what was billed in the period (by default, invoices issued in it; see periodBasis), whatever their status since, less refunds, both excluding tax; completed payments are reported under payments, never in revenue.",
+        "description": "Returns revenue summary with invoice and payment breakdowns (outstanding/paid/writtenOff), plus a time-series trend. Revenue is what was billed in the period (by default, invoices issued in it; see periodBasis), whatever their status since, less refunds and prompt payment discounts taken, all excluding tax; completed payments are reported under payments, never in revenue.",
         "tags": [
           "Revenue"
         ],
@@ -12691,7 +12711,7 @@
       "get": {
         "operationId": "getProfitability",
         "summary": "Get profitability summary",
-        "description": "Returns a per-customer profitability summary for a merchant over a date range. Each row aggregates revenue (invoices issued in the period, whatever their status since, less refunds, both excluding tax; the same figure /v0/revenue reports), cost (from metered cost discovery), profit, and margin. Customers are ranked by profit descending and capped at topN; the remainder is rolled into a single self-consistent 'Other' row whose revenue, cost, and profit reflect the same set of customers. Rows are joined against the merchant's customer list, so meter subjects that match no customer are dropped. Soft-deleted customers with revenue or cost in the period are folded into a single 'deleted' row, which always comes last, after 'Other', and takes no top-N slot.",
+        "description": "Returns a per-customer profitability summary for a merchant over a date range. Each row aggregates revenue (invoices issued in the period, whatever their status since, less refunds and prompt payment discounts taken, all excluding tax; the same figure /v0/revenue reports), cost (from metered cost discovery), profit, and margin. Customers are ranked by profit descending and capped at topN; the remainder is rolled into a single self-consistent 'Other' row whose revenue, cost, and profit reflect the same set of customers. Rows are joined against the merchant's customer list, so meter subjects that match no customer are dropped. Soft-deleted customers with revenue or cost in the period are folded into a single 'deleted' row, which always comes last, after 'Other', and takes no top-N slot.",
         "tags": [
           "Profitability"
         ],
@@ -23375,7 +23395,7 @@
           },
           "bankTransferOnly": {
             "type": "boolean",
-            "description": "Pay the invoices by bank transfer only. Their invoices print payment details, so the customer or the merchant needs `invoicePaymentDetails`: without them a create with `true` answers 400 `BANK_TRANSFER_ONLY_REQUIRES_PAYMENT_DETAILS`."
+            "description": "Pay the invoices by bank transfer only. Their invoices print payment details, so the customer or the merchant needs `invoicePaymentDetails`: without them a create with `true` answers 400 `BANK_TRANSFER_ONLY_REQUIRES_PAYMENT_DETAILS`. At a merchant with a tax account, auto-charge and bank-transfer-only billing never reach checkout, where the customer's address is asked for, so they need the customer's two-letter country: a create with `autoCharge` or `bankTransferOnly` true for a customer without one answers 400 `ADDRESS_COUNTRY_REQUIRED`, and nothing is created."
           },
           "autoApprove": {
             "$ref": "#/components/schemas/ContractAutoApprove"
@@ -23620,7 +23640,7 @@
           },
           "bankTransferOnly": {
             "type": "boolean",
-            "description": "Pay the invoices by bank transfer only. Their invoices print payment details, so turning it on needs `invoicePaymentDetails` on the customer or the merchant: without them it answers 400 `BANK_TRANSFER_ONLY_REQUIRES_PAYMENT_DETAILS`. A contract that has it on stays editable after they are cleared."
+            "description": "Pay the invoices by bank transfer only. Their invoices print payment details, so turning it on needs `invoicePaymentDetails` on the customer or the merchant: without them it answers 400 `BANK_TRANSFER_ONLY_REQUIRES_PAYMENT_DETAILS`. A contract that has it on stays editable after they are cleared. At a merchant with a tax account, auto-charge and bank-transfer-only billing never reach checkout, where the customer's address is asked for, so they need the customer's two-letter country: turning `autoCharge` or `bankTransferOnly` on for a customer without one answers 400 `ADDRESS_COUNTRY_REQUIRED`, and nothing is written."
           },
           "terminatedAt": {
             "type": [
@@ -24812,6 +24832,72 @@
             "nullable": true,
             "description": "Payment term in days (\"Net X\"). On a DRAFT that belongs to a customer, the term set on it with `PATCH /v2/invoices/{id}`, or null when none is set and the invoice follows its customer's or merchant's term. Once issued, the term recorded on it at issue, or null where none was recorded. `dueAt` is the authoritative due date."
           },
+          "promptPaymentDiscount": {
+            "type": "object",
+            "nullable": true,
+            "description": "The prompt payment discount this invoice offers, copied from its contract's terms as the invoice issues and never changed after. Null on an invoice that offers none: a subscription invoice, a customer-only invoice, and an invoice issued before it, or one whose contracts did not carry the same terms. The discount applies to a payment received on or before `discountDeadline`.",
+            "properties": {
+              "percent": {
+                "type": "string",
+                "description": "Percent off, as a decimal string (e.g. \"2.5\")."
+              },
+              "discountDeadline": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Midnight UTC of the last date a payment can be received to take the discount: the issue date plus the contract's window, and never later than `dueAt`."
+              },
+              "discountAmount": {
+                "type": "string",
+                "description": "The discount before tax, in the invoice's currency. Worked out per taxed line, each rounded half-up to the minor unit, then summed."
+              },
+              "taxReduction": {
+                "type": "string",
+                "description": "How much less tax is due if the discount is taken, in the invoice's currency. Worked out once per tax the lines were filed under, on the sum of their rounded discounts, rounded half-up, then summed."
+              },
+              "discountedAmount": {
+                "type": "string",
+                "description": "The amount that settles the invoice if the discount is taken: the amount due less `discountAmount` and `taxReduction`."
+              },
+              "taken": {
+                "type": "object",
+                "nullable": true,
+                "description": "The outcome once the discount is taken by marking a bank payment paid with the discounted `amount`; null until then. The invoice's totals and document do not change: this holds what was received.",
+                "properties": {
+                  "amountReceived": {
+                    "type": "string",
+                    "description": "The amount received, in the invoice's currency."
+                  },
+                  "receivedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When the payment was received. The same instant as the invoice's `paidAt`."
+                  },
+                  "filing": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "filed",
+                      "needs_manual_filing"
+                    ],
+                    "description": "Whether the tax records of the discount are filed with Quaderno: `pending` until filed, `filed` when done, `needs_manual_filing` when Quaderno refused and you file it by hand."
+                  }
+                },
+                "required": [
+                  "amountReceived",
+                  "receivedAt",
+                  "filing"
+                ]
+              }
+            },
+            "required": [
+              "percent",
+              "discountDeadline",
+              "discountAmount",
+              "taxReduction",
+              "discountedAmount",
+              "taken"
+            ]
+          },
           "invoicePaymentDetails": {
             "type": "string",
             "nullable": true,
@@ -24882,6 +24968,7 @@
               "CLOSED",
               "CALCULATING",
               "DRAFT",
+              "APPROVED",
               "ISSUED",
               "PAYMENT_FAILED",
               "PAID",
@@ -24890,7 +24977,8 @@
               "FAILED",
               "PROJECTED"
             ],
-            "description": "The current status of the invoice. PROJECTED is returned only by GET /v2/invoices/projected and is never the status of a stored invoice."
+            "x-speakeasy-unknown-values": "allow",
+            "description": "The current status of the invoice. APPROVED: the invoice was approved and Paygentic is issuing it; it moves to ISSUED on its own, usually within seconds, unless it is cancelled first. PROJECTED is returned only by GET /v2/invoices/projected and is never the status of a stored invoice."
           },
           "subscriptionId": {
             "type": "string",
@@ -25447,7 +25535,8 @@
         "enum": [
           "INVOICE_NOT_LINKABLE_STATUS",
           "INVOICE_NO_BALANCE",
-          "MERCHANT_NO_PAYMENT_ACCOUNT"
+          "MERCHANT_NO_PAYMENT_ACCOUNT",
+          "INVOICE_BANK_TRANSFER_ONLY"
         ],
         "description": "Why Paygentic cannot create a payment link for the invoice."
       },
@@ -26292,7 +26381,7 @@
           },
           "revenue": {
             "type": "string",
-            "description": "Revenue for this bucket, computed exactly as netRevenue: invoices issued in the bucket (on periodBasis=billingPeriod, lines billing it), excluding tax, less refunds issued in it, excluding tax. The buckets sum to netRevenue."
+            "description": "Revenue for this bucket, computed exactly as netRevenue: invoices issued in the bucket (on periodBasis=billingPeriod, lines billing it), excluding tax, less refunds issued in it and prompt payment discounts received in it, excluding tax. The buckets sum to netRevenue."
           },
           "issuedInvoices": {
             "type": "string",
@@ -26364,7 +26453,7 @@
           },
           "netRevenue": {
             "type": "string",
-            "description": "Revenue for this currency: what was billed in the period, excluding tax, in units of this currency. On the default issue-date basis it is recognised when each invoice is issued; with periodBasis=billingPeriod, each invoice line counts in the period it bills, and a refund splits across its invoice's lines. An invoice counts whether it was since paid, is still outstanding, failed payment or was written off, less non-voided refunds, the same way as the ungrouped netRevenue. It is billings, not cash collected: what customers still owe is invoices.outstanding, including tax, and payment-link collections are under payments."
+            "description": "Revenue for this currency: what was billed in the period, excluding tax, in units of this currency. On the default issue-date basis it is recognised when each invoice is issued; with periodBasis=billingPeriod, each invoice line counts in the period it bills, and a refund splits across its invoice's lines. An invoice counts whether it was since paid, is still outstanding, failed payment or was written off, less non-voided refunds and the prompt payment discounts taken, the same way as the ungrouped netRevenue. It is billings, not cash collected: what customers still owe is invoices.outstanding, including tax, and payment-link collections are under payments. On periodBasis=billingPeriod a taken discount is still deducted whole, in the period that holds its receivedAt, while invoiced amounts and refunds are placed by line period, so a period that holds a discount but none of its invoice's lines can show negative revenue."
           },
           "invoices": {
             "$ref": "#/components/schemas/InvoiceSummary"
@@ -26398,7 +26487,7 @@
           },
           "netRevenue": {
             "type": "string",
-            "description": "Revenue: what was billed in the period, excluding tax, in units of the currency. On the default issue-date basis it is recognised when each invoice is issued; with periodBasis=billingPeriod, each invoice line counts in the period it bills, and a refund splits across its invoice's lines. An invoice counts whether it was since paid, is still outstanding, failed payment or was written off, less non-voided refunds, with or without a subscription, in the invoice's own currency. It is billings, not cash collected: what customers still owe is invoices.outstanding, including tax, and payment-link collections are under payments. Omitted when groupBy=currency is active."
+            "description": "Revenue: what was billed in the period, excluding tax, in units of the currency. On the default issue-date basis it is recognised when each invoice is issued; with periodBasis=billingPeriod, each invoice line counts in the period it bills, and a refund splits across its invoice's lines. An invoice counts whether it was since paid, is still outstanding, failed payment or was written off, less non-voided refunds and the prompt payment discounts taken, with or without a subscription, in the invoice's own currency. A refund counts in the period that holds the refund, and a taken discount in the period that holds its receivedAt, on both bases; an offer nobody took changes nothing. It is billings, not cash collected: what customers still owe is invoices.outstanding, including tax, and payment-link collections are under payments. Omitted when groupBy=currency is active. On periodBasis=billingPeriod a taken discount is still deducted whole, in the period that holds its receivedAt, while invoiced amounts and refunds are placed by line period, so a period that holds a discount but none of its invoice's lines can show negative revenue."
           },
           "totalRefunds": {
             "type": "string",

@@ -50,7 +50,7 @@ export type RedirectUrls = {
 
 export type CreateSubscriptionRequest = {
   /**
-   * Enable automatic charging of invoices using stored payment methods. When true, invoices will be automatically paid using off-session payment. Defaults to false.
+   * Enable automatic charging of invoices using stored payment methods. When true, invoices will be automatically paid using off-session payment. Defaults to false. At a merchant with a tax account, auto-charge and bank-transfer-only billing never reach checkout, where the customer's address is asked for, so they need the customer's two-letter country: unless `taxExempt` is true, starting the subscription (on create, or when a proposal is approved) with `autoCharge: true` or `metadata.bankTransferOnly: true` for a customer without one answers 400 `ADDRESS_COUNTRY_REQUIRED`, and nothing is started.
    */
   autoCharge?: boolean | undefined;
   /**

@@ -24,7 +24,7 @@ let value: OutOfBandPaymentResult = {
     periodEnd: new Date("2026-05-18T04:40:23.034Z"),
     periodStart: new Date("2025-05-04T11:52:22.403Z"),
     sequenceNumber: 263044,
-    status: "PAYMENT_FAILED",
+    status: "ISSUED",
     customerId: "<id>",
     subtotal: "<value>",
     totalTax: "<value>",

@@ -17,7 +17,7 @@ export type RevenueTrendBucket = {
    */
   timestamp: Date;
   /**
-   * Revenue for this bucket, computed exactly as netRevenue: invoices issued in the bucket (on periodBasis=billingPeriod, lines billing it), excluding tax, less refunds issued in it, excluding tax. The buckets sum to netRevenue.
+   * Revenue for this bucket, computed exactly as netRevenue: invoices issued in the bucket (on periodBasis=billingPeriod, lines billing it), excluding tax, less refunds issued in it and prompt payment discounts received in it, excluding tax. The buckets sum to netRevenue.
    */
   revenue: string;
   /**

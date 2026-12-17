@@ -29,6 +29,7 @@ export const ListInvoicesStatus = {
   Closed: "CLOSED",
   Calculating: "CALCULATING",
   Draft: "DRAFT",
+  Approved: "APPROVED",
   Issued: "ISSUED",
   PaymentFailed: "PAYMENT_FAILED",
   Paid: "PAID",

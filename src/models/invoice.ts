@@ -79,6 +79,67 @@ export type InvoiceLineItems = {
 };
 
 /**
+ * Whether the tax records of the discount are filed with Quaderno: `pending` until filed, `filed` when done, `needs_manual_filing` when Quaderno refused and you file it by hand.
+ */
+export const Filing = {
+  Pending: "pending",
+  Filed: "filed",
+  NeedsManualFiling: "needs_manual_filing",
+} as const;
+/**
+ * Whether the tax records of the discount are filed with Quaderno: `pending` until filed, `filed` when done, `needs_manual_filing` when Quaderno refused and you file it by hand.
+ */
+export type Filing = ClosedEnum<typeof Filing>;
+
+/**
+ * The outcome once the discount is taken by marking a bank payment paid with the discounted `amount`; null until then. The invoice's totals and document do not change: this holds what was received.
+ */
+export type Taken = {
+  /**
+   * The amount received, in the invoice's currency.
+   */
+  amountReceived: string;
+  /**
+   * When the payment was received. The same instant as the invoice's `paidAt`.
+   */
+  receivedAt: Date;
+  /**
+   * Whether the tax records of the discount are filed with Quaderno: `pending` until filed, `filed` when done, `needs_manual_filing` when Quaderno refused and you file it by hand.
+   */
+  filing: Filing;
+};
+
+/**
+ * The prompt payment discount this invoice offers, copied from its contract's terms as the invoice issues and never changed after. Null on an invoice that offers none: a subscription invoice, a customer-only invoice, and an invoice issued before it, or one whose contracts did not carry the same terms. The discount applies to a payment received on or before `discountDeadline`.
+ */
+export type PromptPaymentDiscount = {
+  /**
+   * Percent off, as a decimal string (e.g. "2.5").
+   */
+  percent: string;
+  /**
+   * Midnight UTC of the last date a payment can be received to take the discount: the issue date plus the contract's window, and never later than `dueAt`.
+   */
+  discountDeadline: Date;
+  /**
+   * The discount before tax, in the invoice's currency. Worked out per taxed line, each rounded half-up to the minor unit, then summed.
+   */
+  discountAmount: string;
+  /**
+   * How much less tax is due if the discount is taken, in the invoice's currency. Worked out once per tax the lines were filed under, on the sum of their rounded discounts, rounded half-up, then summed.
+   */
+  taxReduction: string;
+  /**
+   * The amount that settles the invoice if the discount is taken: the amount due less `discountAmount` and `taxReduction`.
+   */
+  discountedAmount: string;
+  /**
+   * The outcome once the discount is taken by marking a bank payment paid with the discounted `amount`; null until then. The invoice's totals and document do not change: this holds what was received.
+   */
+  taken: Taken | null;
+};
+
+/**
  * Who produced the document at pdfUrl, or null when there is none. `paygentic` means pdfUrl is this API's download endpoint and the request must carry your API key; `tax_provider` means it is the provider's own link, which opens directly in a browser.
  */
 export const PdfSource = {
@@ -107,7 +168,7 @@ export const DocumentWithheldReason = {
 export type DocumentWithheldReason = OpenEnum<typeof DocumentWithheldReason>;
 
 /**
- * The current status of the invoice. PROJECTED is returned only by GET /v2/invoices/projected and is never the status of a stored invoice.
+ * The current status of the invoice. APPROVED: the invoice was approved and Paygentic is issuing it; it moves to ISSUED on its own, usually within seconds, unless it is cancelled first. PROJECTED is returned only by GET /v2/invoices/projected and is never the status of a stored invoice.
  */
 export const InvoiceStatus = {
   Active: "ACTIVE",
@@ -115,6 +176,7 @@ export const InvoiceStatus = {
   Closed: "CLOSED",
   Calculating: "CALCULATING",
   Draft: "DRAFT",
+  Approved: "APPROVED",
   Issued: "ISSUED",
   PaymentFailed: "PAYMENT_FAILED",
   Paid: "PAID",
@@ -124,9 +186,9 @@ export const InvoiceStatus = {
   Projected: "PROJECTED",
 } as const;
 /**
- * The current status of the invoice. PROJECTED is returned only by GET /v2/invoices/projected and is never the status of a stored invoice.
+ * The current status of the invoice. APPROVED: the invoice was approved and Paygentic is issuing it; it moves to ISSUED on its own, usually within seconds, unless it is cancelled first. PROJECTED is returned only by GET /v2/invoices/projected and is never the status of a stored invoice.
  */
-export type InvoiceStatus = ClosedEnum<typeof InvoiceStatus>;
+export type InvoiceStatus = OpenEnum<typeof InvoiceStatus>;
 
 /**
  * Tax reconciliation metadata (only present when plan has taxEnabled)
@@ -260,6 +322,10 @@ export type Invoice = {
    */
   paymentTermDays: number | null;
   /**
+   * The prompt payment discount this invoice offers, copied from its contract's terms as the invoice issues and never changed after. Null on an invoice that offers none: a subscription invoice, a customer-only invoice, and an invoice issued before it, or one whose contracts did not carry the same terms. The discount applies to a payment received on or before `discountDeadline`.
+   */
+  promptPaymentDiscount?: PromptPaymentDiscount | null | undefined;
+  /**
    * How to pay this invoice, as the invoice prints it in its "How to pay" block: the customer's `invoicePaymentDetails`, else the merchant's, decided as the invoice issues and never changed after. Set only on a bank-transfer-only invoice, or on an invoice issued while the merchant had payments disabled (no active Stripe or Airwallex account), and only where text was set; null on every other invoice. A bank-transfer-only invoice with null names no account to pay. Before issue it is null, except on an APPROVED invoice that is being issued, or one cancelled after an issue attempt.
    */
   invoicePaymentDetails?: string | null | undefined;
@@ -296,7 +362,7 @@ export type Invoice = {
    */
   sequenceNumber: number;
   /**
-   * The current status of the invoice. PROJECTED is returned only by GET /v2/invoices/projected and is never the status of a stored invoice.
+   * The current status of the invoice. APPROVED: the invoice was approved and Paygentic is issuing it; it moves to ISSUED on its own, usually within seconds, unless it is cancelled first. PROJECTED is returned only by GET /v2/invoices/projected and is never the status of a stored invoice.
    */
   status: InvoiceStatus;
   /**
@@ -382,6 +448,56 @@ export function invoiceLineItemsFromJSON(
 }
 
 /** @internal */
+export const Filing$inboundSchema: z.ZodNativeEnum<typeof Filing> = z
+  .nativeEnum(Filing);
+
+/** @internal */
+export const Taken$inboundSchema: z.ZodType<Taken, z.ZodTypeDef, unknown> = z
+  .object({
+    amountReceived: z.string(),
+    receivedAt: z.string().datetime({ offset: true }).transform(v =>
+      new Date(v)
+    ),
+    filing: Filing$inboundSchema,
+  });
+
+export function takenFromJSON(
+  jsonString: string,
+): SafeParseResult<Taken, SDKValidationError> {
+  return safeParse(
+    jsonString,
+    (x) => Taken$inboundSchema.parse(JSON.parse(x)),
+    `Failed to parse 'Taken' from JSON`,
+  );
+}
+
+/** @internal */
+export const PromptPaymentDiscount$inboundSchema: z.ZodType<
+  PromptPaymentDiscount,
+  z.ZodTypeDef,
+  unknown
+> = z.object({
+  percent: z.string(),
+  discountDeadline: z.string().datetime({ offset: true }).transform(v =>
+    new Date(v)
+  ),
+  discountAmount: z.string(),
+  taxReduction: z.string(),
+  discountedAmount: z.string(),
+  taken: z.nullable(z.lazy(() => Taken$inboundSchema)),
+});
+
+export function promptPaymentDiscountFromJSON(
+  jsonString: string,
+): SafeParseResult<PromptPaymentDiscount, SDKValidationError> {
+  return safeParse(
+    jsonString,
+    (x) => PromptPaymentDiscount$inboundSchema.parse(JSON.parse(x)),
+    `Failed to parse 'PromptPaymentDiscount' from JSON`,
+  );
+}
+
+/** @internal */
 export const PdfSource$inboundSchema: z.ZodNativeEnum<typeof PdfSource> = z
   .nativeEnum(PdfSource);
 
@@ -393,9 +509,11 @@ export const DocumentWithheldReason$inboundSchema: z.ZodType<
 > = openEnums.inboundSchema(DocumentWithheldReason);
 
 /** @internal */
-export const InvoiceStatus$inboundSchema: z.ZodNativeEnum<
-  typeof InvoiceStatus
-> = z.nativeEnum(InvoiceStatus);
+export const InvoiceStatus$inboundSchema: z.ZodType<
+  InvoiceStatus,
+  z.ZodTypeDef,
+  unknown
+> = openEnums.inboundSchema(InvoiceStatus);
 
 /** @internal */
 export const Tax$inboundSchema: z.ZodType<Tax, z.ZodTypeDef, unknown> = z
@@ -464,6 +582,9 @@ export const Invoice$inboundSchema: z.ZodType<Invoice, z.ZodTypeDef, unknown> =
       z.string().datetime({ offset: true }).transform(v => new Date(v)),
     ).optional(),
     paymentTermDays: z.nullable(z.number().int()),
+    promptPaymentDiscount: z.nullable(
+      z.lazy(() => PromptPaymentDiscount$inboundSchema),
+    ).optional(),
     invoicePaymentDetails: z.nullable(z.string()).optional(),
     paymentUrl: z.nullable(z.string()).optional(),
     pdfUrl: z.nullable(z.string()).optional(),

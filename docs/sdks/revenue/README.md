@@ -11,7 +11,7 @@ Revenue data from invoices and payments
 
 ## get
 
-Returns revenue summary with invoice and payment breakdowns (outstanding/paid/writtenOff), plus a time-series trend. Revenue is what was billed in the period (by default, invoices issued in it; see periodBasis), whatever their status since, less refunds, both excluding tax; completed payments are reported under payments, never in revenue.
+Returns revenue summary with invoice and payment breakdowns (outstanding/paid/writtenOff), plus a time-series trend. Revenue is what was billed in the period (by default, invoices issued in it; see periodBasis), whatever their status since, less refunds and prompt payment discounts taken, all excluding tax; completed payments are reported under payments, never in revenue.
 
 ### Example Usage
 

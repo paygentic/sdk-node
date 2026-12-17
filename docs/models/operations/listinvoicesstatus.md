@@ -13,5 +13,5 @@ let value: ListInvoicesStatus = "DRAFT";
 ## Values
 
 ```typescript
-"ACTIVE" | "CLOSING" | "CLOSED" | "CALCULATING" | "DRAFT" | "ISSUED" | "PAYMENT_FAILED" | "PAID" | "CANCELLED" | "WRITTEN_OFF" | "FAILED"
+"ACTIVE" | "CLOSING" | "CLOSED" | "CALCULATING" | "DRAFT" | "APPROVED" | "ISSUED" | "PAYMENT_FAILED" | "PAID" | "CANCELLED" | "WRITTEN_OFF" | "FAILED"
 ```

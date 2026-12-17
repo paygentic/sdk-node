@@ -18,6 +18,14 @@ export type RecordInvoicePaymentRequestBody = {
    * Optional note for `out_of_band` that describes how you received the payment (for example, 'Wire transfer received 2026-03-25'). Ignored for `hosted_link`.
    */
   reason?: string | undefined;
+  /**
+   * For `out_of_band`: the amount you received, as a decimal string in the invoice currency (for example `1560.00`). It must be the amount due, which settles the invoice, or the invoice's `promptPaymentDiscount.discountedAmount`, which settles it only when `receivedAt` is on or before `promptPaymentDiscount.discountDeadline` (UTC date) and takes the discount. Any other amount returns 400 naming the amount due, the discounted amount and the deadline; part-payments are not supported. When omitted, the amount due is assumed and no discount is taken. Ignored for `hosted_link`.
+   */
+  amount?: string | undefined;
+  /**
+   * For `out_of_band`: when you received the payment. It becomes the invoice's `paidAt`. It cannot be before the invoice's `issuedAt` or after the current time (the test clock's time for a test-clock customer or subscription), or the request returns 400. A payment recorded days later keeps the discount if it was received by the deadline. Defaults to the time of the request. Ignored for `hosted_link`.
+   */
+  receivedAt?: Date | undefined;
 };
 
 export type RecordInvoicePaymentRequest = {
@@ -39,6 +47,8 @@ export type RecordInvoicePaymentResponse =
 export type RecordInvoicePaymentRequestBody$Outbound = {
   method: string;
   reason?: string | undefined;
+  amount?: string | undefined;
+  receivedAt?: string | undefined;
 };
 
 /** @internal */
@@ -49,6 +59,8 @@ export const RecordInvoicePaymentRequestBody$outboundSchema: z.ZodType<
 > = z.object({
   method: models.InvoicePaymentMethod$outboundSchema,
   reason: z.string().optional(),
+  amount: z.string().optional(),
+  receivedAt: z.date().transform(v => v.toISOString()).optional(),
 });
 
 export function recordInvoicePaymentRequestBodyToJSON(
