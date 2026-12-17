@@ -6,6 +6,7 @@ import * as z from "zod/v3";
 import { safeParse } from "../lib/schemas.js";
 import { ClosedEnum } from "../types/enums.js";
 import { Result as SafeParseResult } from "../types/fp.js";
+import { smartUnion } from "../types/smartUnion.js";
 import { SDKValidationError } from "./errors/sdkvalidationerror.js";
 
 /**
@@ -87,14 +88,14 @@ export const RuleConditionType$outboundSchema: z.ZodNativeEnum<
 > = RuleConditionType$inboundSchema;
 
 /** @internal */
-export const From$inboundSchema: z.ZodType<From, z.ZodTypeDef, unknown> = z
-  .union([z.string(), z.number()]);
+export const From$inboundSchema: z.ZodType<From, z.ZodTypeDef, unknown> =
+  smartUnion([z.string(), z.number()]);
 /** @internal */
 export type From$Outbound = string | number;
 
 /** @internal */
 export const From$outboundSchema: z.ZodType<From$Outbound, z.ZodTypeDef, From> =
-  z.union([z.string(), z.number()]);
+  smartUnion([z.string(), z.number()]);
 
 export function fromToJSON(from: From): string {
   return JSON.stringify(From$outboundSchema.parse(from));
@@ -110,16 +111,14 @@ export function fromFromJSON(
 }
 
 /** @internal */
-export const To$inboundSchema: z.ZodType<To, z.ZodTypeDef, unknown> = z.union([
-  z.string(),
-  z.number(),
-]);
+export const To$inboundSchema: z.ZodType<To, z.ZodTypeDef, unknown> =
+  smartUnion([z.string(), z.number()]);
 /** @internal */
 export type To$Outbound = string | number;
 
 /** @internal */
-export const To$outboundSchema: z.ZodType<To$Outbound, z.ZodTypeDef, To> = z
-  .union([z.string(), z.number()]);
+export const To$outboundSchema: z.ZodType<To$Outbound, z.ZodTypeDef, To> =
+  smartUnion([z.string(), z.number()]);
 
 export function toToJSON(to: To): string {
   return JSON.stringify(To$outboundSchema.parse(to));
@@ -137,8 +136,8 @@ export function toFromJSON(
 /** @internal */
 export const Value$inboundSchema: z.ZodType<Value, z.ZodTypeDef, unknown> = z
   .object({
-    from: z.union([z.string(), z.number()]),
-    to: z.union([z.string(), z.number()]),
+    from: smartUnion([z.string(), z.number()]),
+    to: smartUnion([z.string(), z.number()]),
   });
 /** @internal */
 export type Value$Outbound = {
@@ -152,8 +151,8 @@ export const Value$outboundSchema: z.ZodType<
   z.ZodTypeDef,
   Value
 > = z.object({
-  from: z.union([z.string(), z.number()]),
-  to: z.union([z.string(), z.number()]),
+  from: smartUnion([z.string(), z.number()]),
+  to: smartUnion([z.string(), z.number()]),
 });
 
 export function valueToJSON(value: Value): string {
@@ -174,7 +173,7 @@ export const ValueUnion$inboundSchema: z.ZodType<
   ValueUnion,
   z.ZodTypeDef,
   unknown
-> = z.union([z.lazy(() => Value$inboundSchema), z.string(), z.number()]);
+> = smartUnion([z.lazy(() => Value$inboundSchema), z.string(), z.number()]);
 /** @internal */
 export type ValueUnion$Outbound = Value$Outbound | string | number;
 
@@ -183,7 +182,7 @@ export const ValueUnion$outboundSchema: z.ZodType<
   ValueUnion$Outbound,
   z.ZodTypeDef,
   ValueUnion
-> = z.union([z.lazy(() => Value$outboundSchema), z.string(), z.number()]);
+> = smartUnion([z.lazy(() => Value$outboundSchema), z.string(), z.number()]);
 
 export function valueUnionToJSON(valueUnion: ValueUnion): string {
   return JSON.stringify(ValueUnion$outboundSchema.parse(valueUnion));
@@ -206,7 +205,11 @@ export const RuleCondition$inboundSchema: z.ZodType<
 > = z.object({
   operator: Operator$inboundSchema,
   type: RuleConditionType$inboundSchema,
-  value: z.union([z.lazy(() => Value$inboundSchema), z.string(), z.number()]),
+  value: smartUnion([
+    z.lazy(() => Value$inboundSchema),
+    z.string(),
+    z.number(),
+  ]),
 });
 /** @internal */
 export type RuleCondition$Outbound = {
@@ -223,7 +226,11 @@ export const RuleCondition$outboundSchema: z.ZodType<
 > = z.object({
   operator: Operator$outboundSchema,
   type: RuleConditionType$outboundSchema,
-  value: z.union([z.lazy(() => Value$outboundSchema), z.string(), z.number()]),
+  value: smartUnion([
+    z.lazy(() => Value$outboundSchema),
+    z.string(),
+    z.number(),
+  ]),
 });
 
 export function ruleConditionToJSON(ruleCondition: RuleCondition): string {

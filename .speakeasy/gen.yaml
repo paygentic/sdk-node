@@ -95,7 +95,7 @@ typescript:
   responseFormat: flat
   sseFlatResponse: true
   templateVersion: v2
-  unionStrategy: left-to-right
+  unionStrategy: populated-fields
   usageSDKInitImports: []
   useIndexModules: true
   useOxlint: false

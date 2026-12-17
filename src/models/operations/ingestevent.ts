@@ -3,6 +3,7 @@
  */
 
 import * as z from "zod/v3";
+import { smartUnion } from "../../types/smartUnion.js";
 
 export type IngestEventRequestBody2 = {
   /**
@@ -172,7 +173,7 @@ export const IngestEventRequest$outboundSchema: z.ZodType<
   IngestEventRequest$Outbound,
   z.ZodTypeDef,
   IngestEventRequest
-> = z.union([
+> = smartUnion([
   z.lazy(() => IngestEventRequestBody1$outboundSchema),
   z.lazy(() => IngestEventRequestBody2$outboundSchema),
 ]);

@@ -7,6 +7,7 @@ import { safeParse } from "../lib/schemas.js";
 import * as openEnums from "../types/enums.js";
 import { OpenEnum } from "../types/enums.js";
 import { Result as SafeParseResult } from "../types/fp.js";
+import { smartUnion } from "../types/smartUnion.js";
 import { SDKValidationError } from "./errors/sdkvalidationerror.js";
 
 /**
@@ -368,7 +369,7 @@ export const PriceProperties$inboundSchema: z.ZodType<
   PriceProperties,
   z.ZodTypeDef,
   unknown
-> = z.union([
+> = smartUnion([
   z.lazy(() => PackagePriceProperties$inboundSchema),
   z.lazy(() => PercentagePriceProperties$inboundSchema),
   z.lazy(() => DynamicPriceProperties$inboundSchema),
@@ -388,7 +389,7 @@ export const PriceProperties$outboundSchema: z.ZodType<
   PriceProperties$Outbound,
   z.ZodTypeDef,
   PriceProperties
-> = z.union([
+> = smartUnion([
   z.lazy(() => PackagePriceProperties$outboundSchema),
   z.lazy(() => PercentagePriceProperties$outboundSchema),
   z.lazy(() => DynamicPriceProperties$outboundSchema),

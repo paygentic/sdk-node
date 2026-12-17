@@ -3,6 +3,7 @@
  */
 
 import * as z from "zod/v3";
+import { smartUnion } from "../types/smartUnion.js";
 import {
   ContractAutoApprove,
   ContractAutoApprove$Outbound,
@@ -102,7 +103,7 @@ export const ContractCreateLine$outboundSchema: z.ZodType<
   ContractCreateLine$Outbound,
   z.ZodTypeDef,
   ContractCreateLine
-> = z.union([
+> = smartUnion([
   ContractItemLineEntry$outboundSchema,
   ContractPlanVersionLineEntry$outboundSchema,
 ]);
@@ -167,7 +168,7 @@ export const ContractCreate$outboundSchema: z.ZodType<
   bankTransferOnly: z.boolean(),
   autoApprove: ContractAutoApprove$outboundSchema,
   lines: z.array(
-    z.union([
+    smartUnion([
       ContractItemLineEntry$outboundSchema,
       ContractPlanVersionLineEntry$outboundSchema,
     ]),

@@ -4,6 +4,7 @@
 
 import * as z from "zod/v3";
 import { remap as remap$ } from "../../lib/primitives.js";
+import { smartUnion } from "../../types/smartUnion.js";
 
 export type AdvanceTestClockRequestBody2 = {
   /**
@@ -89,7 +90,7 @@ export const AdvanceTestClockRequestBody$outboundSchema: z.ZodType<
   AdvanceTestClockRequestBody$Outbound,
   z.ZodTypeDef,
   AdvanceTestClockRequestBody
-> = z.union([
+> = smartUnion([
   z.lazy(() => AdvanceTestClockRequestBody1$outboundSchema),
   z.lazy(() => AdvanceTestClockRequestBody2$outboundSchema),
 ]);
@@ -119,7 +120,7 @@ export const AdvanceTestClockRequest$outboundSchema: z.ZodType<
   AdvanceTestClockRequest
 > = z.object({
   id: z.string(),
-  requestBody: z.union([
+  requestBody: smartUnion([
     z.lazy(() => AdvanceTestClockRequestBody1$outboundSchema),
     z.lazy(() => AdvanceTestClockRequestBody2$outboundSchema),
   ]),

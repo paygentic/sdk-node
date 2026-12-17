@@ -5,6 +5,7 @@
 import * as z from "zod/v3";
 import { safeParse } from "../../lib/schemas.js";
 import { Result as SafeParseResult } from "../../types/fp.js";
+import { smartUnion } from "../../types/smartUnion.js";
 import { SDKValidationError } from "../errors/sdkvalidationerror.js";
 import * as models from "../index.js";
 
@@ -199,7 +200,7 @@ export const CreateCustomerResponse$inboundSchema: z.ZodType<
   CreateCustomerResponse,
   z.ZodTypeDef,
   unknown
-> = z.union([
+> = smartUnion([
   z.lazy(() => CreateCustomerResponseBody1$inboundSchema),
   z.lazy(() => CreateCustomerResponseBody2$inboundSchema),
 ]);

@@ -3,6 +3,7 @@
  */
 
 import * as z from "zod/v3";
+import { smartUnion } from "../types/smartUnion.js";
 import { ChangeReason, ChangeReason$outboundSchema } from "./changereason.js";
 import {
   IntervalChangeMetadata,
@@ -227,7 +228,7 @@ export const EditSubscriptionIntervalsRequestUnion$outboundSchema: z.ZodType<
   EditSubscriptionIntervalsRequestUnion$Outbound,
   z.ZodTypeDef,
   EditSubscriptionIntervalsRequestUnion
-> = z.union([
+> = smartUnion([
   z.lazy(() => EditSubscriptionIntervalsRequest1$outboundSchema),
   z.lazy(() => EditSubscriptionIntervalsRequest2$outboundSchema),
   z.lazy(() => EditSubscriptionIntervalsRequest3$outboundSchema),
