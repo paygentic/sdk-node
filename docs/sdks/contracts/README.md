@@ -19,6 +19,8 @@ Creates a contract as a draft for a customer of your merchant. Nothing is billed
 
 With an `externalReference`, a create finds the contract that record already has. When there is one, the response is that contract, with status 200, and nothing is created. A rejected contract does not count: the record's next create makes a new contract. Sends of one record are handled one at a time. When two sends arrive together and the second waits too long for the first, it answers 409 `TRANSIENT_CONTENTION`: that is not a completed send, so send it again. A new contract answers 201.
 
+With an `idempotencyKey`, a repeat of the request answers 200 with the contract the first send made, whatever its status: send the same key when an answer was lost, and you never make a second contract. The key is checked before the `externalReference`. Sends of one key are handled one at a time; one that waits too long answers 409 `TRANSIENT_CONTENTION`, which is not a completed send, so send it again with the same key.
+
 A `currency` the platform does not support answers 400 `CONTRACT_CURRENCY_NOT_SUPPORTED` naming it, and nothing is written. A supported `currency` your merchant has not enabled yet answers 201 with a draft, and `validation` holds a `CONTRACT_CURRENCY_NOT_ENABLED` entry on the field `currency`: the draft cannot be approved until you enable the currency.
 
 With `autoApprove.contract: true`, the create needs the `contracts:approve` permission and answers 403 without it. A valid contract is then approved in the same request. When it is not valid, the contract stays a draft and `validation` lists the errors.

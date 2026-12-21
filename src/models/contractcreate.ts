@@ -91,6 +91,10 @@ export type ContractCreate = {
    * The record in another system, such as a CRM deal, that the contract comes from. A create that names a record that already has a contract returns that contract and creates nothing.
    */
   externalReference?: ContractExternalReference | undefined;
+  /**
+   * Your key for this request, for safe retries: at least one character that is not a space. A create with a key your merchant already created a contract under answers 200 with that contract, whatever its status and whatever this body says, and creates nothing, once the body passes the checks every create runs first (the schema, a supported currency, and `contracts:approve` for `autoApprove.contract`). The key is checked before the `externalReference`.
+   */
+  idempotencyKey?: string | undefined;
 };
 
 /** @internal */
@@ -140,6 +144,7 @@ export type ContractCreate$Outbound = {
     ContractItemLineEntry$Outbound | ContractPlanVersionLineEntry$Outbound
   >;
   externalReference?: ContractExternalReference$Outbound | undefined;
+  idempotencyKey?: string | undefined;
 };
 
 /** @internal */
@@ -174,6 +179,7 @@ export const ContractCreate$outboundSchema: z.ZodType<
     ]),
   ),
   externalReference: ContractExternalReference$outboundSchema.optional(),
+  idempotencyKey: z.string().optional(),
 });
 
 export function contractCreateToJSON(contractCreate: ContractCreate): string {

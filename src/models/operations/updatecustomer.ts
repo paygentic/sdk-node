@@ -40,7 +40,7 @@ export type UpdateCustomerRequestBody = {
    */
   paymentTermDays?: number | null | undefined;
   /**
-   * How this customer pays a bank-transfer-only invoice, or any invoice while the merchant has payments disabled (no active Stripe or Airwallex account). Free text; line breaks are kept. Replaces the merchant's payment details on this customer's invoices. Set to null or an empty string to fall back to the merchant's: where the merchant has none, clearing it answers 400 `PAYMENT_DETAILS_IN_USE_BY_BANK_TRANSFER` while this customer has a bank-transfer-only subscription that is active or awaiting payment, or a bank-transfer-only contract that is a draft, scheduled or active. An invoice already issued keeps the text it was issued with. Setting or clearing it needs the `merchants:write` permission, as the merchant's own payment details do.
+   * How this customer pays a bank-transfer-only invoice, or any invoice while the merchant has payments disabled (Paygentic does not collect the merchant's invoices). Free text; line breaks are kept. Replaces the merchant's payment details on this customer's invoices. Set to null or an empty string to fall back to the merchant's: where the merchant has none, clearing it answers 400 `PAYMENT_DETAILS_IN_USE_BY_BANK_TRANSFER` while this customer has a bank-transfer-only subscription that is active or awaiting payment, or a bank-transfer-only contract that is a draft, scheduled or active. An invoice already issued keeps the text it was issued with. Setting or clearing it needs the `merchants:write` permission, as the merchant's own payment details do.
    */
   invoicePaymentDetails?: string | null | undefined;
   /**

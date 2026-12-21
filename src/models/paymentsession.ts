@@ -60,7 +60,7 @@ export type PaymentSession = {
    */
   status: PaymentSessionStatus;
   /**
-   * Stripe Connect account ID (acct_*) when the session is routed to a connected account.
+   * Provider-side ID of the merchant's payment account, which Paygentic creates and operates. For Stripe this is a Connect account ID (acct_*).
    */
   merchantPaymentAccountId?: string | null | undefined;
   /**

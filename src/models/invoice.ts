@@ -326,7 +326,7 @@ export type Invoice = {
    */
   promptPaymentDiscount?: PromptPaymentDiscount | null | undefined;
   /**
-   * How to pay this invoice, as the invoice prints it in its "How to pay" block: the customer's `invoicePaymentDetails`, else the merchant's, decided as the invoice issues and never changed after. Set only on a bank-transfer-only invoice, or on an invoice issued while the merchant had payments disabled (no active Stripe or Airwallex account), and only where text was set; null on every other invoice. A bank-transfer-only invoice with null names no account to pay. Before issue it is null, except on an APPROVED invoice that is being issued, or one cancelled after an issue attempt.
+   * How to pay this invoice, as the invoice prints it in its "How to pay" block: the customer's `invoicePaymentDetails`, else the merchant's, decided as the invoice issues and never changed after. Set only on a bank-transfer-only invoice, or on an invoice issued while the merchant had payments disabled (Paygentic does not collect the merchant's invoices), and only where text was set; null on every other invoice. A bank-transfer-only invoice with null names no account to pay. Before issue it is null, except on an APPROVED invoice that is being issued, or one cancelled after an issue attempt.
    */
   invoicePaymentDetails?: string | null | undefined;
   /**

@@ -17,7 +17,7 @@ export type PurchaseGrantResponseObject = ClosedEnum<
 
 export type PurchaseGrantResponsePaymentSession = {
   /**
-   * The Stripe checkout URL for the customer to complete payment.
+   * The hosted payment page URL for the customer to complete payment.
    */
   url: string;
   /**

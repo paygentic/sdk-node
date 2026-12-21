@@ -17,7 +17,7 @@ export type PoolGrantPurchaseResponseObject = ClosedEnum<
 
 export type PoolGrantPurchaseResponsePaymentSession = {
   /**
-   * The Stripe checkout URL for the customer to complete payment.
+   * The hosted payment page URL for the customer to complete payment.
    */
   url: string;
   /**

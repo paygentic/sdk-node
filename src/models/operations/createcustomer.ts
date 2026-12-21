@@ -58,7 +58,7 @@ export type CreateCustomerRequest = {
    */
   paymentTermDays?: number | undefined;
   /**
-   * How this customer pays a bank-transfer-only invoice, or any invoice while the merchant has payments disabled (no active Stripe or Airwallex account), such as account name, IBAN, BIC and a reference instruction. Free text; line breaks are kept. Replaces the merchant's payment details on this customer's invoices; without it the merchant's apply. Fixed on each invoice when it is issued. Setting it needs the `merchants:write` permission, as the merchant's own payment details do.
+   * How this customer pays a bank-transfer-only invoice, or any invoice while the merchant has payments disabled (Paygentic does not collect the merchant's invoices), such as account name, IBAN, BIC and a reference instruction. Free text; line breaks are kept. Replaces the merchant's payment details on this customer's invoices; without it the merchant's apply. Fixed on each invoice when it is issued. Setting it needs the `merchants:write` permission, as the merchant's own payment details do.
    */
   invoicePaymentDetails?: string | undefined;
   /**

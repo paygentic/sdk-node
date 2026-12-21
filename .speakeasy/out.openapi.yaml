@@ -1167,7 +1167,7 @@
                   "invoicePaymentDetails": {
                     "type": "string",
                     "maxLength": 2000,
-                    "description": "How this customer pays a bank-transfer-only invoice, or any invoice while the merchant has payments disabled (no active Stripe or Airwallex account), such as account name, IBAN, BIC and a reference instruction. Free text; line breaks are kept. Replaces the merchant's payment details on this customer's invoices; without it the merchant's apply. Fixed on each invoice when it is issued. Setting it needs the `merchants:write` permission, as the merchant's own payment details do."
+                    "description": "How this customer pays a bank-transfer-only invoice, or any invoice while the merchant has payments disabled (Paygentic does not collect the merchant's invoices), such as account name, IBAN, BIC and a reference instruction. Free text; line breaks are kept. Replaces the merchant's payment details on this customer's invoices; without it the merchant's apply. Fixed on each invoice when it is issued. Setting it needs the `merchants:write` permission, as the merchant's own payment details do."
                   },
                   "testClockId": {
                     "type": "string",
@@ -1471,7 +1471,7 @@
                     "type": "string",
                     "nullable": true,
                     "maxLength": 2000,
-                    "description": "How this customer pays a bank-transfer-only invoice, or any invoice while the merchant has payments disabled (no active Stripe or Airwallex account). Free text; line breaks are kept. Replaces the merchant's payment details on this customer's invoices. Set to null or an empty string to fall back to the merchant's: where the merchant has none, clearing it answers 400 `PAYMENT_DETAILS_IN_USE_BY_BANK_TRANSFER` while this customer has a bank-transfer-only subscription that is active or awaiting payment, or a bank-transfer-only contract that is a draft, scheduled or active. An invoice already issued keeps the text it was issued with. Setting or clearing it needs the `merchants:write` permission, as the merchant's own payment details do."
+                    "description": "How this customer pays a bank-transfer-only invoice, or any invoice while the merchant has payments disabled (Paygentic does not collect the merchant's invoices). Free text; line breaks are kept. Replaces the merchant's payment details on this customer's invoices. Set to null or an empty string to fall back to the merchant's: where the merchant has none, clearing it answers 400 `PAYMENT_DETAILS_IN_USE_BY_BANK_TRANSFER` while this customer has a bank-transfer-only subscription that is active or awaiting payment, or a bank-transfer-only contract that is a draft, scheduled or active. An invoice already issued keeps the text it was issued with. Setting or clearing it needs the `merchants:write` permission, as the merchant's own payment details do."
                   },
                   "testClockId": {
                     "type": "string",
@@ -9240,7 +9240,7 @@
         ],
         "summary": "Create",
         "operationId": "createContract",
-        "description": "Creates a contract as a draft for a customer of your merchant. Nothing is billed until the contract is approved. Both `autoApprove` values are required, with no default. A customer, item, billable metric or plan version of another merchant answers 404, and nothing is written.\n\nWith an `externalReference`, a create finds the contract that record already has. When there is one, the response is that contract, with status 200, and nothing is created. A rejected contract does not count: the record's next create makes a new contract. Sends of one record are handled one at a time. When two sends arrive together and the second waits too long for the first, it answers 409 `TRANSIENT_CONTENTION`: that is not a completed send, so send it again. A new contract answers 201.\n\nA `currency` the platform does not support answers 400 `CONTRACT_CURRENCY_NOT_SUPPORTED` naming it, and nothing is written. A supported `currency` your merchant has not enabled yet answers 201 with a draft, and `validation` holds a `CONTRACT_CURRENCY_NOT_ENABLED` entry on the field `currency`: the draft cannot be approved until you enable the currency.\n\nWith `autoApprove.contract: true`, the create needs the `contracts:approve` permission and answers 403 without it. A valid contract is then approved in the same request. When it is not valid, the contract stays a draft and `validation` lists the errors.",
+        "description": "Creates a contract as a draft for a customer of your merchant. Nothing is billed until the contract is approved. Both `autoApprove` values are required, with no default. A customer, item, billable metric or plan version of another merchant answers 404, and nothing is written.\n\nWith an `externalReference`, a create finds the contract that record already has. When there is one, the response is that contract, with status 200, and nothing is created. A rejected contract does not count: the record's next create makes a new contract. Sends of one record are handled one at a time. When two sends arrive together and the second waits too long for the first, it answers 409 `TRANSIENT_CONTENTION`: that is not a completed send, so send it again. A new contract answers 201.\n\nWith an `idempotencyKey`, a repeat of the request answers 200 with the contract the first send made, whatever its status: send the same key when an answer was lost, and you never make a second contract. The key is checked before the `externalReference`. Sends of one key are handled one at a time; one that waits too long answers 409 `TRANSIENT_CONTENTION`, which is not a completed send, so send it again with the same key.\n\nA `currency` the platform does not support answers 400 `CONTRACT_CURRENCY_NOT_SUPPORTED` naming it, and nothing is written. A supported `currency` your merchant has not enabled yet answers 201 with a draft, and `validation` holds a `CONTRACT_CURRENCY_NOT_ENABLED` entry on the field `currency`: the draft cannot be approved until you enable the currency.\n\nWith `autoApprove.contract: true`, the create needs the `contracts:approve` permission and answers 403 without it. A valid contract is then approved in the same request. When it is not valid, the contract stays a draft and `validation` lists the errors.",
         "requestBody": {
           "required": true,
           "content": {
@@ -9253,7 +9253,7 @@
         },
         "responses": {
           "200": {
-            "description": "The record already had this contract. Nothing was created.",
+            "description": "The idempotency key or the external record already had this contract. Nothing was created.",
             "content": {
               "application/json": {
                 "schema": {
@@ -18104,7 +18104,7 @@
                 "url": {
                   "type": "string",
                   "format": "uri",
-                  "description": "The Stripe checkout URL for the customer to complete payment."
+                  "description": "The hosted payment page URL for the customer to complete payment."
                 },
                 "expiresAt": {
                   "type": "string",
@@ -20136,7 +20136,7 @@
                 "url": {
                   "type": "string",
                   "format": "uri",
-                  "description": "The Stripe checkout URL for the customer to complete payment."
+                  "description": "The hosted payment page URL for the customer to complete payment."
                 },
                 "expiresAt": {
                   "type": "string",
@@ -23416,6 +23416,13 @@
           },
           "externalReference": {
             "$ref": "#/components/schemas/ContractExternalReference"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "\\S",
+            "description": "Your key for this request, for safe retries: at least one character that is not a space. A create with a key your merchant already created a contract under answers 200 with that contract, whatever its status and whatever this body says, and creates nothing, once the body passes the checks every create runs first (the schema, a supported currency, and `contracts:approve` for `autoApprove.contract`). The key is checked before the `externalReference`."
           }
         }
       },
@@ -24901,7 +24908,7 @@
           "invoicePaymentDetails": {
             "type": "string",
             "nullable": true,
-            "description": "How to pay this invoice, as the invoice prints it in its \"How to pay\" block: the customer's `invoicePaymentDetails`, else the merchant's, decided as the invoice issues and never changed after. Set only on a bank-transfer-only invoice, or on an invoice issued while the merchant had payments disabled (no active Stripe or Airwallex account), and only where text was set; null on every other invoice. A bank-transfer-only invoice with null names no account to pay. Before issue it is null, except on an APPROVED invoice that is being issued, or one cancelled after an issue attempt."
+            "description": "How to pay this invoice, as the invoice prints it in its \"How to pay\" block: the customer's `invoicePaymentDetails`, else the merchant's, decided as the invoice issues and never changed after. Set only on a bank-transfer-only invoice, or on an invoice issued while the merchant had payments disabled (Paygentic does not collect the merchant's invoices), and only where text was set; null on every other invoice. A bank-transfer-only invoice with null names no account to pay. Before issue it is null, except on an APPROVED invoice that is being issued, or one cancelled after an issue attempt."
           },
           "paymentUrl": {
             "type": "string",
@@ -25514,7 +25521,7 @@
           },
           "provider": {
             "$ref": "#/components/schemas/InvoicePaymentProvider",
-            "description": "The PSP the link routes to. Resolved internally from the merchant's account (Connect-exempt merchants route to the Stripe platform account) and reported here — not chosen by the caller."
+            "description": "The payment provider the link routes to. Paygentic resolves it from the merchant's payment account and reports it here. The caller does not choose it."
           },
           "paymentSessionId": {
             "type": "string",
@@ -25756,7 +25763,7 @@
           "merchantPaymentAccountId": {
             "type": "string",
             "nullable": true,
-            "description": "Stripe Connect account ID (acct_*) when the session is routed to a connected account."
+            "description": "Provider-side ID of the merchant's payment account, which Paygentic creates and operates. For Stripe this is a Connect account ID (acct_*)."
           },
           "providerPaymentRef": {
             "type": "string",
