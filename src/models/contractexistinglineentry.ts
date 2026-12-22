@@ -110,9 +110,13 @@ export type ContractExistingLineEntry = {
    */
   renewal?: ContractLineRenewal | undefined;
   /**
-   * The item the line sells. It must belong to your merchant. Leave it out to keep the line's item.
+   * The line's item, which cannot change. Leave it out, or send the line's current item: the item of the line in force, else of the draft or pending change. Another of your items is refused with 400 `CONTRACT_LINE_ITEM_CHANGED`. An item that is not yours, or does not exist, is 404 `Item not found`, checked first. To sell another item, leave the line out and add a new item entry with `replacesLineId`.
    */
   itemId?: string | undefined;
+  /**
+   * The line this one replaced, which cannot change. Leave it out, or send the line's current value, as a GET returns it. Another value is refused with 400 `CONTRACT_LINE_REPLACES_CHANGED`. Only a new item entry names a line to replace.
+   */
+  replacesLineId?: string | null | undefined;
 };
 
 /** @internal */
@@ -138,6 +142,7 @@ export type ContractExistingLineEntry$Outbound = {
   outsideScopeLabel?: string | null | undefined;
   renewal?: string | undefined;
   itemId?: string | undefined;
+  replacesLineId?: string | null | undefined;
 };
 
 /** @internal */
@@ -168,6 +173,7 @@ export const ContractExistingLineEntry$outboundSchema: z.ZodType<
   outsideScopeLabel: z.nullable(z.string()).optional(),
   renewal: ContractLineRenewal$outboundSchema.optional(),
   itemId: z.string().optional(),
+  replacesLineId: z.nullable(z.string()).optional(),
 });
 
 export function contractExistingLineEntryToJSON(

@@ -92,6 +92,10 @@ export type ContractLine = {
    * Whether the line is copied into the contract's renewal: `include` copies it, `exclude` ends it with the contract.
    */
   renewal?: ContractLineRenewal | undefined;
+  /**
+   * The line whose billing this one continues, if any: the line it replaced, or, when that line was itself new in the same change and never billed, the line that one replaced. It billed from that line's next billing moment.
+   */
+  replacesLineId?: string | null | undefined;
 };
 
 /** @internal */
@@ -130,6 +134,7 @@ export const ContractLine$inboundSchema: z.ZodType<
   supplyScope: ContractSupplyScope$inboundSchema,
   outsideScopeLabel: z.nullable(z.string()),
   renewal: ContractLineRenewal$inboundSchema.optional(),
+  replacesLineId: z.nullable(z.string()).optional(),
 });
 
 export function contractLineFromJSON(

@@ -109,6 +109,10 @@ export type ContractItemLineEntry = {
    * Whether the line is copied into the contract's renewal: `include` copies it, `exclude` ends it with the contract.
    */
   renewal?: ContractLineRenewal | undefined;
+  /**
+   * Unique identifier for a contract line. It stays the same in every version of the contract.
+   */
+  replacesLineId?: string | undefined;
 };
 
 /** @internal */
@@ -133,6 +137,7 @@ export type ContractItemLineEntry$Outbound = {
   supplyScope?: string | undefined;
   outsideScopeLabel?: string | null | undefined;
   renewal?: string | undefined;
+  replacesLineId?: string | undefined;
 };
 
 /** @internal */
@@ -162,6 +167,7 @@ export const ContractItemLineEntry$outboundSchema: z.ZodType<
   supplyScope: ContractSupplyScope$outboundSchema.optional(),
   outsideScopeLabel: z.nullable(z.string()).optional(),
   renewal: ContractLineRenewal$outboundSchema.optional(),
+  replacesLineId: z.string().optional(),
 });
 
 export function contractItemLineEntryToJSON(

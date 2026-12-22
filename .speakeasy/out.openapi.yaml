@@ -9468,7 +9468,7 @@
         ],
         "summary": "Update",
         "operationId": "updateContract",
-        "description": "Edits the draft while the contract was never approved. Once it is approved, the first PATCH opens a pending change as a copy of the version in force with the fields sent applied, and later PATCHes edit that change. The version in force does not change until the pending change is approved.\n\nSend `basedOnUpdatedAt` with the `updatedAt` you read, to edit a draft or a pending change. Without it, a contract that has one answers 409 `CONTRACT_PENDING_CHANGE_EXISTS`. A draft that changed since you read it answers 409 `CONTRACT_CHANGED`. A rejected contract answers 409 `CONTRACT_NOT_PENDING`. With `autoApprove.contract: true`, a change whose end runs past the start of the contract's renewal answers 409 `CONTRACT_RENEWED`, naming the renewal in `details.renewedBy`, and nothing is written.\n\nWhen you send `lines`, they are the complete set. A line you leave out is removed. Without `lines`, the lines stay as they are. The customer and the currency cannot change: send the same value or leave them out, else the response is 400 `CONTRACT_FIELD_FIXED`.\n\nWhen the draft or the pending change, with this PATCH applied, has `autoApprove.contract: true`, the PATCH needs the `contracts:approve` permission and answers 403 without it. This is so even when the body does not send `autoApprove`, for example a rename of a contract that already auto-approves. Such a PATCH approves a draft in the same request when its content is valid. When it is not valid, the draft stays waiting and `validation` lists the errors. A pending change to an approved contract is approved the same way, and its terms apply from each line's next billing moment. When an invoice of the contract is being calculated, the PATCH answers 409 `CONTRACT_INVOICE_CALCULATING` and writes nothing; retry it in a moment.",
+        "description": "Edits the draft while the contract was never approved. Once it is approved, the first PATCH opens a pending change as a copy of the version in force with the fields sent applied, and later PATCHes edit that change. The version in force does not change until the pending change is approved.\n\nSend `basedOnUpdatedAt` with the `updatedAt` you read, to edit a draft or a pending change. Without it, a contract that has one answers 409 `CONTRACT_PENDING_CHANGE_EXISTS`. A draft that changed since you read it answers 409 `CONTRACT_CHANGED`. A rejected contract answers 409 `CONTRACT_NOT_PENDING`. With `autoApprove.contract: true`, a change whose end runs past the start of the contract's renewal answers 409 `CONTRACT_RENEWED`, naming the renewal in `details.renewedBy`, and nothing is written.\n\nWhen you send `lines`, they are the complete set. A line you leave out is removed. Without `lines`, the lines stay as they are. A line you keep cannot change its item: an entry with another of your items as `itemId` is refused with 400 `CONTRACT_LINE_ITEM_CHANGED` (an item that is not yours is 404). To sell another item, leave the line out and add a new item entry with `replacesLineId` naming it, so the new line bills from the old line's next billing moment. A one-off line whose charge is already on an invoice past draft cannot give way to a one-off for another item: that would bill the charge again, so the PATCH answers 400 `CONTRACT_LINE_ONE_OFF_BILLED` on the new entry and writes nothing. While the charge is not billed, the one-off can be removed and another added. The customer and the currency cannot change: send the same value or leave them out, else the response is 400 `CONTRACT_FIELD_FIXED`.\n\nWhen the draft or the pending change, with this PATCH applied, has `autoApprove.contract: true`, the PATCH needs the `contracts:approve` permission and answers 403 without it. This is so even when the body does not send `autoApprove`, for example a rename of a contract that already auto-approves. Such a PATCH approves a draft in the same request when its content is valid. When it is not valid, the draft stays waiting and `validation` lists the errors. A pending change to an approved contract is approved the same way, and its terms apply from each line's next billing moment. When an invoice of the contract is being calculated, the PATCH answers 409 `CONTRACT_INVOICE_CALCULATING` and writes nothing; retry it in a moment.",
         "parameters": [
           {
             "in": "path",
@@ -22611,6 +22611,13 @@
           },
           "renewal": {
             "$ref": "#/components/schemas/ContractLineRenewal"
+          },
+          "replacesLineId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The line whose billing this one continues, if any: the line it replaced, or, when that line was itself new in the same change and never billed, the line that one replaced. It billed from that line's next billing moment."
           }
         }
       },
@@ -23288,6 +23295,10 @@
           "renewal": {
             "$ref": "#/components/schemas/ContractLineRenewal",
             "description": "Whether the line renews with the contract. Left out on a new line, it takes the item's `renewal`, else a one-off line is `exclude` and any other `include`. Left out on an existing line, it keeps its value."
+          },
+          "replacesLineId": {
+            "$ref": "#/components/schemas/ContractLineId",
+            "description": "A line of the contract that this set leaves out and this line takes the place of, for example to sell another item. The new line bills from the old line's next billing moment, read when the change is approved, so no period is billed twice. Without it, a new line bills from its own `startDate`, else the contract start. Neither line may be one-off. Refused with 400: `CONTRACT_LINE_UNKNOWN` for a line not on the contract (a create has none), `CONTRACT_LINE_REPLACED_KEPT` for a line the set keeps, `CONTRACT_LINE_REPEATED` for a line two entries replace, `CONTRACT_LINE_REPLACES_ONE_OFF` for a one-off line on either side."
           }
         }
       },
@@ -23554,7 +23565,15 @@
           "itemId": {
             "type": "string",
             "pattern": "^itm_[a-zA-Z0-9]+$",
-            "description": "The item the line sells. It must belong to your merchant. Leave it out to keep the line's item."
+            "description": "The line's item, which cannot change. Leave it out, or send the line's current item: the item of the line in force, else of the draft or pending change. Another of your items is refused with 400 `CONTRACT_LINE_ITEM_CHANGED`. An item that is not yours, or does not exist, is 404 `Item not found`, checked first. To sell another item, leave the line out and add a new item entry with `replacesLineId`."
+          },
+          "replacesLineId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^ctrl_[a-zA-Z0-9]+$",
+            "description": "The line this one replaced, which cannot change. Leave it out, or send the line's current value, as a GET returns it. Another value is refused with 400 `CONTRACT_LINE_REPLACES_CHANGED`. Only a new item entry names a line to replace."
           }
         }
       },
